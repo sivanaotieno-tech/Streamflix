@@ -549,6 +549,17 @@ export default function Home(){
       <button type="button" onClick={()=>setFocusMode(v=>!v)} title="Focus mode" className="hidden rounded-full px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 lg:block">{focusMode?"Focus on":"Focus"}</button><a href="/subscribe" className="hidden rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-600 sm:block">Subscribe</a>{authUser?<button onClick={()=>void signOut()} title="Sign out" className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-700 text-sm">{authUser.photoURL?<img src={authUser.photoURL} alt="Profile" className="h-full w-full rounded-full object-cover"/>:"S"}</button>:<a href="/sign-in" className="whitespace-nowrap rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-purple-600">Sign in</a>}</div>
     </header>
     <div className="h-[68px]"/>
+    <aside className="figma-side-rail" aria-label="Streamivio shortcuts">
+      <button type="button" onClick={()=>{setBrowse("Home");setQ("");}} aria-label="Home" title="Home"><HomeIcon/></button>
+      <button type="button" onClick={()=>{setBrowse("Movies");setQ("");}} aria-label="Movies" title="Movies"><Clapperboard/></button>
+      <button type="button" onClick={()=>{setBrowse("TV Shows");setQ("");}} aria-label="TV Shows" title="TV Shows"><Tv/></button>
+      <button type="button" onClick={()=>{setBrowse("Anime");setQ("");}} aria-label="Anime" title="Anime"><Compass/></button>
+      <button type="button" onClick={()=>{setBrowse("Games");setQ("");}} aria-label="Games" title="Games"><Gamepad2/></button>
+      <a href="/manga" aria-label="Manga" title="Manga"><BookOpen/></a>
+      <span className="figma-side-spacer"/>
+      <button type="button" onClick={()=>setBrowse("My List")} aria-label="My List" title="My List"><Bookmark/></button>
+      {authUser?<button type="button" onClick={()=>void signOut()} aria-label="Sign out" title="Sign out" className="figma-side-avatar">{authUser.photoURL?<img src={authUser.photoURL} alt=""/>:<UserRound/>}</button>:<a href="/sign-in" aria-label="Sign in" title="Sign in"><UserRound/></a>}
+    </aside>
     <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/10 bg-black/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 xl:hidden">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex flex-col items-center gap-1 py-1 text-[10px] ${browse===label?"text-purple-300":"text-zinc-500"}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}<a href="/manga" className="flex flex-col items-center gap-1 py-1 text-[10px] text-zinc-500"><BookOpen className="h-5 w-5"/><span>Manga</span></a></nav>
     {q.trim()&&<section className="relative mx-4 mt-16 min-h-[55vh] rounded-xl bg-[#181818] p-5 sm:mx-6 md:mx-9 md:p-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
