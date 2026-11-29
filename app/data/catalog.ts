@@ -65,7 +65,7 @@ const POSTER_IMDB_IDS: Record<string, string> = {
   "loki":"tt9140554","brooklyn nine-nine":"tt2467372","sherlock":"tt1475582",
   "modern family":"tt1442437","doctor who":"tt0436992","bluey":"tt7678620",
   "avatar: the last airbender":"tt0417299","phineas and ferb":"tt0852863",
-  "one piece":"tt0388629","naruto":"tt0409591","fullmetal alchemist: brotherhood":"tt1355642",
+  "one piece":"tt0388629","one piece::2023":"tt11737520","one piece::1999":"tt0388629","naruto":"tt0409591","fullmetal alchemist: brotherhood":"tt1355642",
   "haikyu!!":"tt3398540","spy x family":"tt13706018","demon slayer":"tt9335498",
   "stranger things":"tt4574334","the last of us":"tt3581920","the boys":"tt1190634",
   "house of the dragon":"tt11198330","the mandalorian":"tt8111088","andor":"tt9253284",
@@ -138,7 +138,8 @@ for (const item of [...handCuratedCatalog, ...expandedCatalog, ...editorialCatal
   } : item);
 }
 const curatedCatalog = Array.from(mergedCatalog.values()).map((item) => {
-  const imdbId = item.imdbId || POSTER_IMDB_IDS[item.title.trim().toLowerCase()];
+  const posterKey = `${item.title.trim().toLowerCase()}::${item.year}`;
+  const imdbId = item.imdbId || POSTER_IMDB_IDS[posterKey] || POSTER_IMDB_IDS[item.title.trim().toLowerCase()];
   return { ...item, imdbId, poster: item.poster || (imdbId ? posterForImdb(imdbId) : null) };
 });
 
