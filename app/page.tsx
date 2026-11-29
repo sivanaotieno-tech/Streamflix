@@ -344,7 +344,7 @@ export default function Home(){
       const data=await response.json().catch(()=>({}));
       if(response.ok&&data.available&&data.provider==="bingeapi"&&data.format==="bingeapi"){
         const approvedId=String(data.content_id||resolvedImdbId);
-        if(!/^tt\\d{5,12}$/i.test(approvedId))throw new Error("BingeAPI needs a valid IMDb ID for this title.");
+        if(!/^tt\d{5,12}$/i.test(approvedId))throw new Error("BingeAPI needs a valid IMDb ID for this title.");
         setBingeApiId(approvedId);
         setPlayerContentId("");
         setPlaybackUrl("bingeapi");
