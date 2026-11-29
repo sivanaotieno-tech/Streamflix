@@ -139,3 +139,72 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   main>.hero-shell .hero-content .text-sky-300{color:#c4b5fd!important}
 }
 @media(max-width:1023px){.figma-side-rail{display:none}}
+
+
+/* slothUI Streaming layout integration — Streamivio branding and live catalogue remain intact. */
+@media (min-width: 1024px) {
+  .figma-side-rail {
+    left: 0 !important;
+    right: auto !important;
+    width: 80px !important;
+    background: linear-gradient(180deg, #0b1422 0%, #080d17 100%) !important;
+    border-right: 1px solid rgba(148, 163, 184, .14) !important;
+    border-left: 0 !important;
+    box-shadow: 12px 0 36px rgba(0, 0, 0, .24) !important;
+  }
+  .site-topbar {
+    left: 80px !important;
+    right: 0 !important;
+    padding-left: clamp(24px, 3vw, 52px) !important;
+    padding-right: clamp(24px, 3vw, 52px) !important;
+  }
+  main > .h-\\[68px\\] { margin-left: 80px !important; }
+  main > .hero-shell,
+  main > .relative.z-10,
+  main > section.relative {
+    margin-left: 80px !important;
+    margin-right: 0 !important;
+  }
+  main > .hero-shell {
+    height: clamp(560px, 68vw, 760px) !important;
+    border-radius: 0 0 24px 24px !important;
+  }
+  main > .hero-shell .hero-content {
+    justify-content: center !important;
+    max-width: 700px !important;
+    padding: 40px clamp(32px, 4vw, 72px) 70px !important;
+  }
+  main > .hero-shell .hero-content h1 {
+    max-width: 620px !important;
+    font-size: clamp(48px, 5vw, 76px) !important;
+    line-height: .98 !important;
+    letter-spacing: -.045em !important;
+    text-wrap: balance;
+  }
+  main > .hero-shell .hero-content p {
+    max-width: 470px !important;
+    font-size: 15px !important;
+    line-height: 1.7 !important;
+  }
+  main > .relative.z-10 > section,
+  main > .relative.z-10 > div > section {
+    padding-left: clamp(28px, 3vw, 56px) !important;
+    padding-right: clamp(28px, 3vw, 56px) !important;
+  }
+  .figma-side-rail button:first-child {
+    background: linear-gradient(145deg, #334155, #1e293b) !important;
+    color: #fff !important;
+  }
+}
+@media (max-width: 1023px) {
+  main > .hero-shell { margin-top: 0 !important; }
+}
+@media (max-width: 640px) {
+  main > .hero-shell .hero-content {
+    justify-content: flex-end !important;
+    padding: 30px 20px 44px !important;
+  }
+  main > .hero-shell .hero-content h1 {
+    font-size: clamp(34px, 10vw, 46px) !important;
+  }
+}
