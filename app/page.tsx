@@ -670,8 +670,8 @@ export default function Home(){
     </div>}
 
 
-    {selected&&playbackUrl&&<div className="fixed inset-0 z-[70] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Streamivio video player">
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#111] px-4 sm:px-6">
+    {selected&&playbackUrl&&<div className="streamivio-player-shell fixed inset-0 z-[70] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Streamivio video player">
+      <div className="streamivio-player-topbar flex h-16 shrink-0 items-center justify-between border-b border-white/10 bg-[#111] px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3"><div className="min-w-0 truncate text-sm font-semibold">{selected.title||selected.name||"Now playing"} <span className="ml-2 text-xs font-normal text-zinc-500">STREAMIVIO</span></div>{isOnePieceTitle&&(playbackFormat==="mp4"||playbackFormat==="hls")&&<button type="button" onClick={()=>{setAutoSkip(value=>!value);lastAutoSkipRef.current="";}} aria-pressed={autoSkip} className={"shrink-0 rounded px-3 py-2 text-xs font-semibold "+(autoSkip?"bg-red-600 text-white":"bg-white/10 text-zinc-300 hover:bg-white/20")}>Auto-skip {autoSkip?"On":"Off"}</button>}</div>
         <button type="button" onClick={()=>{setPlaybackUrl("");setPlaybackError("");}} className="ml-4 flex shrink-0 items-center gap-2 rounded bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20"><X className="h-4 w-4"/>Back to details</button>
       </div>
