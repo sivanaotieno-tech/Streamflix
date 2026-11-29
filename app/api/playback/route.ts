@@ -86,7 +86,37 @@ export async function GET(request: NextRequest) {
     (title ? catalog.find((item: any) => normalizeTitle(String(item.title || "")) === normalizeTitle(title) && isTvType(String(item.type || "")) === isTvType(requestedType)) : undefined);
   const titleId = String((local as any)?.id || id || "");
 
-  const resolvedId = imdbId || (local as any)?.imdb_id || (local as any)?.imdbId;
+  const resolvedId = String(imdbId || (local as any)?.imdb_id || (local as any)?.imdbId || "").toLowerCase();
+  const bingeApiAllowedIds = new Set(
+    (process.env.STREAMIVIO_BINGEAPI_AUTHORIZED_IMDB_IDS || "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const bingeApiAuthorized = hasRightsRecord(local) || bingeApiAllowedIds.has(resolvedId);
+
+  // BingeAPI is the preferred embed provider for titles with an explicit,
+  // server-side distribution rights record or an approved IMDb-ID allowlist entry.
+  if (
+    process.env.STREAMIVIO_BINGEAPI_ENABLED !== "false" &&
+    isImdbId(resolvedId) &&
+    bingeApiAuthorized
+  ) {
+    const tv = isTvType(requestedType);
+    return NextResponse.json({
+      available: true,
+      playback_verified: false,
+      provider: "bingeapi",
+      format: "bingeapi",
+      content_id: resolvedId,
+      kind: tv ? "tv" : "movie",
+      season: tv ? Number(season || 1) : undefined,
+      episode: tv ? Number(episode || 1) : undefined,
+      title: (local as any)?.title || title || undefined,
+      source: "bingeapi",
+      notice: "BingeAPI embed selected. Stream availability is confirmed by the embedded player.",
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (hasRightsRecord(local)) {
     const localUrl = typeof (local as any)?.video_url === "string" ? (local as any).video_url : "";
     if (localUrl && isSafeHttps(localUrl)) {
@@ -103,7 +133,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     available: false,
     playback_verified: false,
-    error: "No authorised playback source is configured for this title. Add a verified rights record and an authorised MP4/HLS source.",
+    error: "No authorised playback provider is configured for this title. Add a verified rights record and approve its IMDb ID for BingeAPI, or configure an authorised MP4/HLS source.",
     metadata_id: isImdbId(resolvedId) ? resolvedId : undefined,
   }, { status: 404, headers: { "Cache-Control": "no-store" } });
 }
