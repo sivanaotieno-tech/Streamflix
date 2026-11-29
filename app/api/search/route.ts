@@ -206,15 +206,17 @@ export async function GET(request:NextRequest){
 
   let combined=[...mediaResults,...gameResults];
   if(!popular){
-    const q=fold(rawQuery);
-    if(scope==="games"||scope==="all"){
-      gameResults=gameResults.filter(item=>scoreResult(item,rawQuery)>0);
-    }else gameResults=[];
-    const filteredMedia=mediaResults.filter(item=>scoreResult(item,rawQuery)>0);
-    combined=scope==="games"?gameResults:scope==="all"?[...filteredMedia,...gameResults.filter(item=>scoreResult(item,rawQuery)>0)]:filteredMedia;
-    if(!q)combined=[];
-  }else{
-    combined=scope==="games"?gameResults:scope==="all"?[...mediaResults,...gameResults]:mediaResults;
+    // Score each record once. The former pipeline scored every item while filtering,
+    // then repeated the same expensive fuzzy matching while building the response.
+    const scoredMedia=scope==="games"?[]:mediaResults
+      .map(item=>({item,score:scoreResult(item,rawQuery)}))
+      .filter(entry=>entry.score>0)
+      .map(({item,score})=>({...item,search_score:score}));
+    const scoredGames=(scope==="games"||scope==="all")?gameResults
+      .map(item=>({item,score:scoreResult(item,rawQuery)}))
+      .filter(entry=>entry.score>0)
+      .map(({item,score})=>({...item,search_score:score})):[];
+    combined=scope==="games"?scoredGames:scope==="all"?[...scoredMedia,...scoredGames]:scoredMedia;
   }
 
   const filterResult=(item:SearchRecord)=>{
@@ -230,7 +232,6 @@ export async function GET(request:NextRequest){
   if(scope==="all"||scope==="games")sources.push("Streamivio Games Catalogue");
 
   if(rawQuery&&!popular){
-    combined=combined.map(item=>({...item,search_score:scoreResult(item,rawQuery)}));
     if(sort==="title")combined.sort((a,b)=>String(a.title||a.name).localeCompare(String(b.title||b.name)));
     else if(sort==="year")combined.sort((a,b)=>Number(b.year||0)-Number(a.year||0));
     else if(sort==="rating")combined.sort((a,b)=>(numberOrUndefined(b.rating)||0)-(numberOrUndefined(a.rating)||0));
