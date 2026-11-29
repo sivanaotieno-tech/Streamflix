@@ -19,7 +19,7 @@ export default function BingePlayer({ title, id, kind, distributionAuthorized, s
   const src = useMemo(() => {
     if (!distributionAuthorized || !validId || (kind === "tv" && !validEpisode)) return "";
     const path = kind === "movie" ? `/embed/movie/${encodeURIComponent(id)}` : `/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`;
-    return `https://bingeapi.st${path}?theme=dark&color=8b5cf6&autoplay=0`;
+    return `https://bingeapi.st${path}?theme=dark&color=8b5cf6&autoplay=0&servers=81,80,94,85,87,86,93,84,82,88,92,91`;
   }, [distributionAuthorized, validId, validEpisode, id, kind, season, episode]);
 
   if (!distributionAuthorized) return <div className="flex aspect-video items-center justify-center rounded-2xl border border-white/10 bg-black p-6 text-center text-sm text-zinc-400">Playback is available only when Streamivio has verified authorization for this title.</div>;
