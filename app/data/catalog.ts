@@ -50,7 +50,7 @@ const handCuratedCatalog: CatalogTitle[] = [
   {id:"a-fullmetal",title:"Fullmetal Alchemist: Brotherhood",overview:"Two brothers search for the Philosopher's Stone after an alchemical experiment changes their lives.",year:"2009",rating:0,type:"anime",genres:["Anime","Adventure","Drama","Fantasy"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:null},
   {id:"a-haikyuu",title:"Haikyu!!",overview:"A short but determined volleyball player works to become a great athlete with his high-school team.",year:"2014",rating:0,type:"anime",genres:["Anime","Sport","Comedy"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:null},
   {id:"a-spyfamily",title:"Spy x Family",overview:"A spy, an assassin and a telepath form a pretend family while hiding their secrets from one another.",year:"2022",rating:0,type:"anime",genres:["Anime","Comedy","Action","Family"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:null},
-  {id:"a-demon",title:"Demon Slayer",overview:"A young swordsman joins a dangerous fight against demons while seeking a cure for his sister.",year:"2019",rating:0,type:"anime",genres:["Anime","Action","Fantasy"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:null}
+  {id:"a-demon",title:"Demon Slayer",overview:"A young swordsman joins a dangerous fight against demons while seeking a cure for his sister.",year:"2019",rating:0,type:"anime",genres:["Anime","Action","Fantasy"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:"https://api.streamx.qzz.io/img/poster/large/tt9335498/img"}
  ];
 
 
