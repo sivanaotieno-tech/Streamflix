@@ -83,6 +83,47 @@ const POSTER_IMDB_IDS: Record<string, string> = {
 
 const posterForImdb = (id: string) => `https://api.streamx.qzz.io/img/poster/large/${id}/img`;
 
+
+const POSTER_IMDB_IDS: Record<string, string> = {
+  "the matrix":"tt0133093","inception":"tt1375666","interstellar":"tt0816692",
+  "spider-man: into the spider-verse":"tt4633694","paddington 2":"tt4468740","knives out":"tt8946378",
+  "hidden figures":"tt4846340","coco":"tt2380307","jumanji: welcome to the jungle":"tt2283362",
+  "get out":"tt5052448","pride & prejudice":"tt0414387","the martian":"tt3659388",
+  "queen of katwe":"tt4341582","the lion king":"tt0110357","black panther":"tt1825683",
+  "loki":"tt9140554","brooklyn nine-nine":"tt2467372","sherlock":"tt1475582",
+  "modern family":"tt1442437","doctor who":"tt0436992","bluey":"tt7678620",
+  "avatar: the last airbender":"tt0417299","phineas and ferb":"tt0852863",
+  "one piece":"tt0388629","naruto":"tt0409591","fullmetal alchemist: brotherhood":"tt1355642",
+  "haikyu!!":"tt3398540","spy x family":"tt13706018","demon slayer":"tt9335498",
+  "stranger things":"tt4574334","the last of us":"tt3581920","the boys":"tt1190634",
+  "house of the dragon":"tt11198330","the mandalorian":"tt8111088","andor":"tt9253284",
+  "the witcher":"tt5180504","peaky blinders":"tt2442560","breaking bad":"tt0903747",
+  "better call saul":"tt3032476","game of thrones":"tt0944947","suits":"tt1632701",
+  "the office":"tt0386676","severance":"tt11280740","fallout":"tt12637874",
+  "wednesday":"tt13443470","chernobyl":"tt7366338","daredevil":"tt3322312",
+  "jujutsu kaisen":"tt12343534","attack on titan":"tt2560140","my hero academia":"tt5626028",
+  "chainsaw man":"tt13616990","vinland saga":"tt10233448","frieren: beyond journey's end":"tt22248376",
+  "death note":"tt0877057","dragon ball z":"tt0214341","mob psycho 100":"tt5897304",
+  "blue lock":"tt15222032","solo leveling":"tt21209876","naruto: shippuden":"tt0988824",
+  "bleach":"tt0434665","arcane":"tt11126994","the amazing race":"tt0285335",
+  "the great british bake off":"tt1877368","planet earth":"tt0795176","the blue planet":"tt0296310"
+};
+
+const posterForImdb = (id: string) => `https://api.streamx.qzz.io/img/poster/large/${id}/img`;
+
+const mergedCatalog = new Map<string, CatalogTitle>();
+for (const item of [...handCuratedCatalog, ...expandedCatalog, ...editorialCatalog]) {
+  const key = catalogKey(item);
+  const previous = mergedCatalog.get(key);
+  mergedCatalog.set(key, previous ? {
+    ...item,
+    ...previous,
+    overview: previous.overview || item.overview,
+    genres: previous.genres?.length ? previous.genres : item.genres,
+    imdbId: previous.imdbId || item.imdbId,
+    poster: previous.poster || item.poster,
+  } : item);
+}
 const mergedCatalog = new Map<string, CatalogTitle>();
 for (const item of [...handCuratedCatalog, ...expandedCatalog, ...editorialCatalog]) {
   const key = catalogKey(item);
@@ -98,11 +139,7 @@ for (const item of [...handCuratedCatalog, ...expandedCatalog, ...editorialCatal
 }
 const curatedCatalog = Array.from(mergedCatalog.values()).map((item) => {
   const imdbId = item.imdbId || POSTER_IMDB_IDS[item.title.trim().toLowerCase()];
-  return {
-    ...item,
-    imdbId,
-    poster: item.poster || (imdbId ? posterForImdb(imdbId) : null),
-  };
+  return { ...item, imdbId, poster: item.poster || (imdbId ? posterForImdb(imdbId) : null) };
 });
 
 export const catalog: CatalogTitle[] = curatedCatalog;
