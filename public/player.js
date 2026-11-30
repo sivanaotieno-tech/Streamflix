@@ -1,0 +1,7 @@
+(function(){
+ "use strict";
+ var script=document.currentScript,base=(script&&script.src?new URL(script.src,location.href):location).origin;
+ function mount(el){if(el.dataset.streamivioMounted)return;el.dataset.streamivioMounted="1";var id=el.getAttribute("data-streamivio-player")||el.getAttribute("data-id");var type=(el.getAttribute("data-type")||"movie").toLowerCase();var season=el.getAttribute("data-season")||"1",episode=el.getAttribute("data-episode")||"1";if(!id){el.textContent="Streamivio: missing title ID";return;}var path=type==="tv"?"/embed/tv/"+encodeURIComponent(id)+"/"+encodeURIComponent(season)+"/"+encodeURIComponent(episode):type==="anime"?"/embed/anime/"+encodeURIComponent(id)+"/"+encodeURIComponent(episode)+"?audio="+encodeURIComponent(el.getAttribute("data-audio")||"sub"):"/embed/movie/"+encodeURIComponent(id);var iframe=document.createElement("iframe");iframe.src=base+path;iframe.title=el.getAttribute("data-title")||"Streamivio Player";iframe.allow="autoplay; fullscreen; picture-in-picture";iframe.allowFullscreen=true;iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.style.cssText="display:block;width:100%;aspect-ratio:16/9;border:0;background:#000";el.appendChild(iframe);}
+ function scan(){document.querySelectorAll("[data-streamivio-player]").forEach(mount);}
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",scan);else scan();
+})();
