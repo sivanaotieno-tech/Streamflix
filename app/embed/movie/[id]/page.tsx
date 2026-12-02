@@ -1,0 +1,2 @@
+import EmbedPlayback from "@/components/embed-playback";
+export default async function MovieEmbed({params}:{params:Promise<{id:string}>}){const {id}=await params;return <EmbedPlayback id={id} kind="movie"/>;}

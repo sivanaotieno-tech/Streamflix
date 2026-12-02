@@ -154,8 +154,20 @@ class HttpSmokeTests(unittest.TestCase):
 
     def test_title_route_rejects_invalid_external_id(self):
         status, payload = self.request_json("/title?id=not-an-imdb-id")
-        self.assertEqual(status, 400)
-        self.assertIn("valid IMDb id", payload["error"])
+        self.assertEqual(status, 404)
+        self.assertIn("local Streamivio catalogue", payload["error"])
+
+    def test_popular_route_uses_local_catalog_without_external_scraping(self):
+        status, payload = self.request_json("/popular?type=movie")
+        self.assertEqual(status, 200)
+        self.assertGreater(payload["result_count"], 0)
+        self.assertTrue(all(item["type"] == "movie" for item in payload["results"]))
+        self.assertEqual(payload["source"], "Streamivio Library")
+
+    def test_imdb_search_route_is_disabled_until_licensed(self):
+        status, payload = self.request_json("/search?q=Interstellar&type=movie")
+        self.assertEqual(status, 410)
+        self.assertIn("commercial metadata licence", payload["error"])
 
     def test_playback_is_honest_when_no_stream_is_configured(self):
         status, payload = self.request_json("/playback?id=m-matrix")

@@ -1,0 +1,2 @@
+import { NextRequest, NextResponse } from "next/server";
+export async function GET(req:NextRequest){const id=req.nextUrl.searchParams.get("id");if(!id)return NextResponse.json({error:"Channel id required."},{status:400});return NextResponse.json({error:"Live-TV proxy is not configured. Add an authorized IPTV provider."},{status:503});}

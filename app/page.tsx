@@ -1,13 +1,14 @@
 "use client";
 
-import {useEffect,useMemo,useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Search,Play,Plus,Film,X,LoaderCircle,Home as HomeIcon,Compass,Clapperboard,Tv,Bookmark,Gamepad2,UserRound, CreditCard, Users, Trophy, FileVideo,BookOpen} from "lucide-react";
 import {StreamivioLogo} from "@/components/streamivio-logo";
 import {onAuthStateChanged,signOut as firebaseSignOut} from "firebase/auth";
 import {firebaseAuth} from "@/lib/firebase-client";
-import {isTrustedPlaybackProviderUrl,type PlaybackProvider} from "@/lib/playback-providers";
 import {OpeningScreen} from "@/components/opening-screen";
-import {CastMemberGallery,type CastMember} from "@/components/title-cast-section";
+import {CatalogPosterImage} from "@/components/catalog-poster-image";
+import {CastMemberGallery, type CastMember} from "@/components/title-cast-section";
+import BingePlayer from "@/components/BingePlayer";
 
 type Item={
   id:string|number;
@@ -25,9 +26,6 @@ type Item={
   imdbId?:string;
   imdb_id?:string;
   imdbID?:string;
-  animeId?:string;
-  anime_id?:string;
-  franchise?:"marvel"|"dc";
   tmdbId?:string|number;
   tmdb_id?:string|number;
   media_type?:string;
@@ -39,12 +37,12 @@ type Item={
   developer?:string|null;
   publisher?:string|null;
   cast?:string[];
-  castMembers?:CastMember[];
   directors?:string[];
   runtime?:string|null;
   contentRating?:string|null;
+  seasons?:any[];
+  season_count?:number;
 };
-type AuthUser={email:string;displayName?:string|null;photoURL?:string|null};
 
 const SEARCH_CATEGORIES=[["All","all"],["Movies","movies"],["TV Shows","tv"],["Anime","anime"],["Documentaries","documentaries"],["Kids & Family","kids"],["Reality","reality"],["Games","games"]] as const;
 
@@ -53,14 +51,13 @@ const isTvItem=(item:Item|null)=>{
   const source=String(item?.source||"").toLowerCase();
   return ["tv","tvshow","tv show","series","anime","documentary","documentaries","kids","reality"].includes(type)||source.includes("tv show");
 };
-const isAnimeItem=(item:Item|null)=>String(item?.type||item?.media_type||"").toLowerCase()==="anime";
 const isGameItem=(item:Item|null)=>String(item?.type||"").toLowerCase()==="game"||String(item?.id||"").startsWith("game-");
 const getCanonicalTitleUrl=(item:Item)=>{
   const rawId=String(item.imdbId||item.imdb_id||item.imdbID||item.id||"");
   const id=rawId.startsWith("imdb-")?rawId.slice(5):rawId;
   return (isTvItem(item)?"/tv-show/":"/movie/")+encodeURIComponent(id);
 };
-const progressKeyFor=(id:string)=>"streamivio:vidsrc-progress:"+id.toLowerCase();
+const progressKeyFor=(id:string)=>"streamivio:playback-progress:"+id.toLowerCase();
 type SkipRange={start:number;end:number};
 type EpisodeSkipPoints={intro?:SkipRange;credits?:SkipRange};
 const skipPointsKeyFor=(id:string,season:string,episode:string)=>"streamivio:skip-points:"+[id,season||"0",episode||"0"].join(":").toLowerCase();
@@ -69,52 +66,22 @@ const formatSeconds=(value:number)=>{
   return Math.floor(total/60)+":"+String(total%60).padStart(2,"0");
 };
 
+
+const DISCOVER_HOME_GROUPS={
+"Blockbusters & franchises":["Marvel Cinematic Universe","DC","Fast & Furious","Mission: Impossible","John Wick","Transformers","Jurassic Park","Avatar","Star Wars","Planet of the Apes","The Hunger Games","Harry Potter","The Lord of the Rings","The Hobbit","Pirates of the Caribbean","James Bond","Indiana Jones","The Matrix","Rocky","Creed","Terminator","Alien","Predator","Godzilla","King Kong"],
+"Animation & family":["Pixar","Disney Animation","DreamWorks Animation","Illumination","The LEGO Movies","Shrek","How to Train Your Dragon","Kung Fu Panda","Toy Story","Frozen","Moana","Zootopia","Inside Out","The Wild Robot","Spider-Verse","Despicable Me","SpongeBob"],
+"Horror":["The Conjuring Universe","Insidious","Saw","Scream","Halloween","Friday the 13th","A Nightmare on Elm Street","Final Destination","Evil Dead","It","The Exorcist","Hereditary","M3GAN","Quiet Place","Resident Evil"],
+"TV & drama":["Breaking Bad","Better Call Saul","The Last of Us","The Boys","Gen V","Invincible","Stranger Things","Wednesday","Fallout","The Walking Dead","Sherlock","Suits","Prison Break","Lost","House","Dexter","The Sopranos","The Wire","Succession","Severance","Black Mirror","The Bear","Cobra Kai","The Office","Brooklyn Nine-Nine","Friends","Modern Family","Doctor Who"],
+"Anime":["One Piece","Naruto","Naruto Shippuden","Boruto","Bleach","Dragon Ball","Dragon Ball Z","Dragon Ball Super","Jujutsu Kaisen","Demon Slayer","Attack on Titan","My Hero Academia","Chainsaw Man","Spy x Family","Frieren","Hunter x Hunter","Fullmetal Alchemist: Brotherhood","Death Note","Solo Leveling","Mob Psycho 100","One Punch Man","Vinland Saga","Haikyuu!!","Blue Lock","Pokémon","Sailor Moon","JoJo's Bizarre Adventure"],
+"International & documentaries":["Korean dramas","Chinese dramas","Indian cinema","African cinema","European cinema","Latin American cinema","Documentaries","Nature","Science","History","True crime","Reality TV","Stand-up comedy","Concert films","Short films","Classic cinema","Cult films","Award winners","Indie films"]
+};
 const MOVIE_GENRES=[["All",""],["Action","action"],["Comedy","comedy"],["Drama","drama"],["Horror","horror"],["Romance","romance"],["Sci-Fi","sci_fi"],["Thriller","thriller"]] as const;
 function CatalogPoster({item,className,imageClassName}:{item:Item;className:string;imageClassName:string}){
-  const[poster,setPoster]=useState<string|null>(item.poster||null);
-  const[requested,setRequested]=useState(Boolean(item.poster));
-  const[fromLookup,setFromLookup]=useState(false);
-  const node=useRef<HTMLDivElement|null>(null);
-
-  useEffect(()=>{
-    setPoster(item.poster||null);
-    setRequested(Boolean(item.poster));
-    setFromLookup(false);
-  },[item.id,item.poster]);
-
-  useEffect(()=>{
-    if(poster||requested||isGameItem(item))return;
-    const target=node.current;
-    if(!target||typeof IntersectionObserver==="undefined")return;
-    let cancelled=false;
-    const observer=new IntersectionObserver(entries=>{
-      if(!entries.some(entry=>entry.isIntersecting))return;
-      observer.disconnect();
-      setRequested(true);
-      const params=new URLSearchParams({
-        title:String(item.title||item.name||""),
-        year:String(item.year||""),
-        type:String(item.type||item.media_type||"movie"),
-        imdb_id:String(item.imdbId||item.imdb_id||item.imdbID||"")
-      });
-      fetch("/api/poster?"+params.toString(),{cache:"force-cache"})
-        .then(async response=>response.ok?response.json():{poster:null})
-        .then(payload=>{
-          if(!cancelled&&typeof payload.poster==="string"&&payload.poster.startsWith("https://")){
-            setPoster(payload.poster);
-            setFromLookup(true);
-          }
-        })
-        .catch(()=>{});
-    },{rootMargin:"240px"});
-    observer.observe(target);
-    return()=>{cancelled=true;observer.disconnect();};
-  },[poster,requested,item.id,item.title,item.name,item.year,item.type,item.media_type]);
-
-  return <div ref={node} className={className}>
-    {poster
-      ? <img src={poster.startsWith("/api/poster/image?")?poster:"/api/poster/image?url="+encodeURIComponent(poster)} alt={String(item.title||item.name||"")+" poster"} className={imageClassName} loading="lazy" onError={()=>{setPoster(null);if(!fromLookup)setRequested(false);}}/>
-      : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-800 via-zinc-900 to-black"><Film className="h-10 w-10 text-zinc-700"/></div>}
+  const title=String(item.title||item.name||"");
+  return <div className={className+" relative overflow-hidden"}>
+    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-red-950 via-zinc-900 to-black"/>
+    <CatalogPosterImage title={title} year={String(item.year||"")} type={String(item.type||item.media_type||"movie")} imdbId={String(item.imdbId||item.imdb_id||item.imdbID||"")} poster={item.poster} className="absolute inset-0" imageClassName={imageClassName}/>
+    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10"/>
   </div>;
 }
 
@@ -139,12 +106,9 @@ function Row({title,items,onOpen}:{title:string;items:Item[];onOpen:(m:Item)=>vo
   </section>
 }
 
+function DoomsdayCountdown(){const target=new Date("2026-12-18T00:00:00Z").getTime();const [now,setNow]=useState(Date.now());useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);const diff=Math.max(0,target-now);const days=Math.floor(diff/86400000),hours=Math.floor(diff/3600000)%24,mins=Math.floor(diff/60000)%60,secs=Math.floor(diff/1000)%60;return <div className="mt-3"><div className="grid grid-cols-4 gap-2">{[["Days",days],["Hours",hours],["Mins",mins],["Secs",secs]].map(([label,val])=><div key={String(label)} className="rounded-xl bg-white/[.06] px-2 py-2 text-center"><div className="font-mono text-xl font-black text-purple-300 sm:text-2xl">{String(val).padStart(2,"0")}</div><div className="text-[9px] text-zinc-400">{label}</div></div>)}</div><a href="https://www.youtube.com/watch?v=iFl4YeX6jmc" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-zinc-200 hover:text-purple-300">▶ Watch to keep up with Doomsday ↗</a></div>};
 export default function Home(){
   const[rows,setRows]=useState<Record<string,Item[]>>({});
-  const[franchiseMarvel,setFranchiseMarvel]=useState<Item[]>([]);
-  const[franchiseDc,setFranchiseDc]=useState<Item[]>([]);
-  const[recentReleases,setRecentReleases]=useState<Item[]>([]);
-  const[recentReleasesError,setRecentReleasesError]=useState("");
   const[hero,setHero]=useState<Item|null>(null);
   const[q,setQ]=useState("");
   const[results,setResults]=useState<Item[]>([]);
@@ -177,13 +141,12 @@ export default function Home(){
   const[detailError,setDetailError]=useState("");
   const[playbackUrl,setPlaybackUrl]=useState("");
   const[playbackFormat,setPlaybackFormat]=useState("");
+  const[bingeApiId,setBingeApiId]=useState("");
   const[playbackLoading,setPlaybackLoading]=useState(false);
   const[playbackError,setPlaybackError]=useState("");
-  const[playbackProviders,setPlaybackProviders]=useState<PlaybackProvider[]>([]);
-  const[playbackProviderIndex,setPlaybackProviderIndex]=useState(0);
   const[season,setSeason]=useState("");
   const[episode,setEpisode]=useState("");
-  const[animeAudio,setAnimeAudio]=useState<"sub"|"dub">("sub");
+  const[startAt,setStartAt]=useState("");
   const[playerContentId,setPlayerContentId]=useState("");
   const[resumeSeconds,setResumeSeconds]=useState(0);
   const[autoSkip,setAutoSkip]=useState(false);
@@ -192,7 +155,6 @@ export default function Home(){
   const directVideoRef=useRef<HTMLVideoElement|null>(null);
   const lastAutoSkipRef=useRef<string>("");
   const[pendingDirectResume,setPendingDirectResume]=useState(0);
-  const playerIframeRef=useRef<HTMLIFrameElement|null>(null);
 
   // Chrome/Edge/Firefox need Media Source Extensions via hls.js for HLS streams.
   // Native HLS remains preferred where the browser supports it (for example Safari).
@@ -231,31 +193,12 @@ export default function Home(){
     return()=>{cancelled=true;hls?.destroy();if(script?.parentNode)script.parentNode.removeChild(script);};
   },[playbackFormat,playbackUrl]);
   const[list,setList]=useState<Item[]>([]);
-  const homeItems=useMemo(()=>{
-    const unique=new Map<string,Item>();
-    for(const item of Object.values(rows).flat()){
-      const key=String(item.imdbId||item.imdb_id||item.imdbID||item.tmdbId||item.tmdb_id||item.id);
-      if(!unique.has(key))unique.set(key,item);
-    }
-    return Array.from(unique.values());
-  },[rows]);
-  const franchiseItems=(pattern:RegExp)=>homeItems.filter(item=>pattern.test(String(item.title||item.name||"")));
-  const franchiseMarvelLocal=franchiseItems(/marvel|avengers|spider-man|x-men|deadpool|iron man|captain america|thor|doctor strange|guardians of the galaxy|black panther|ant-man/i);
-  const franchiseDcLocal=franchiseItems(/dc comics|batman|superman|wonder woman|aquaman|justice league|joker|shazam|the flash|peacemaker|blue beetle|creature commandos|harley quinn|titans/i);
-  const recommendationGenres=new Set(list.flatMap(item=>item.genres||[]).map(genre=>genre.toLowerCase()));
-  const recommendations=[...homeItems]
-    .filter(item=>!list.some(saved=>String(saved.id)===String(item.id)))
-    .sort((left,right)=>{
-      const leftMatch=(left.genres||[]).filter(genre=>recommendationGenres.has(genre.toLowerCase())).length;
-      const rightMatch=(right.genres||[]).filter(genre=>recommendationGenres.has(genre.toLowerCase())).length;
-      return rightMatch-leftMatch||(right.rating||0)-(left.rating||0);
-    })
-    .slice(0,20);
-  const[continueWatching,setContinueWatching]=useState<Item[]>([]);
   const [browse,setBrowse]=useState("Home");
+  const [focusMode,setFocusMode]=useState(false);
+  const [nightMode,setNightMode]=useState(false);
   const [welcomeDismissed,setWelcomeDismissed]=useState(false);
   const [loading,setLoading]=useState(true);
-  const[authUser,setAuthUser]=useState<AuthUser|null>(null);
+  const [authUser,setAuthUser]=useState<{email:string;displayName?:string|null;photoURL?:string|null}|null>(null);
   const [authStatusLoading,setAuthStatusLoading]=useState(true);
 
   useEffect(()=>{
@@ -313,22 +256,26 @@ export default function Home(){
       return next;
     });
   };
+  const isJujutsuKaisen=/jujutsu kaisen/i.test(String(selected?.title||selected?.name||""));
   const isOnePieceTitle=/one piece/i.test(String(selected?.title||selected?.name||""));
-  const progressBucket=Math.floor(resumeSeconds/10);
-
-  useEffect(()=>{
-    const watched=homeItems.filter(item=>{
-      const ids=[item.imdbId,item.imdb_id,item.imdbID,item.tmdbId,item.tmdb_id,item.id]
-        .filter((value):value is string|number=>typeof value==="string"||typeof value==="number");
-      try{
-        return ids.some(id=>Number(localStorage.getItem(progressKeyFor(String(id)))||0)>0);
-      }catch(error){
-        console.error("Saved playback progress could not be read",error);
-        return false;
-      }
+  const seasonNumbers=new Set<number>();
+  const isJoJoTitle=/jojo.?s bizarre adventure/i.test(String(selected?.title||selected?.name||""));
+  // Use season metadata when available; never fabricate a universal 1–10 list.
+  const rawSeasonMetadata=titleDetails?.seasons ?? titleDetails?.season_numbers ?? selected?.seasons;
+  if(Array.isArray(rawSeasonMetadata)){
+    rawSeasonMetadata.forEach((entry:any)=>{
+      const number=typeof entry==="number"?entry:Number(entry?.season_number??entry?.season??entry?.number);
+      if(Number.isInteger(number)&&number>0)seasonNumbers.add(number);
     });
-    setContinueWatching(watched.slice(0,20));
-  },[homeItems,progressBucket]);
+  }
+  const seasonCount=Number(titleDetails?.numberOfSeasons??titleDetails?.season_count??titleDetails?.total_seasons??selected?.season_count);
+  if(!seasonNumbers.size&&Number.isInteger(seasonCount)&&seasonCount>0&&seasonCount<=100){
+    for(let s=1;s<=seasonCount;s++)seasonNumbers.add(s);
+  }
+  // Known editorial exceptions where season/part data is not yet supplied by metadata.
+  if(!seasonNumbers.size&&isJujutsuKaisen){seasonNumbers.add(1);seasonNumbers.add(2);}
+  if(!seasonNumbers.size&&isJoJoTitle){for(let part=1;part<=6;part++)seasonNumbers.add(part);}
+  const seasonOptions=Array.from(seasonNumbers).sort((a,b)=>a-b).map(season=>({season}));
 
   const get=async(s:string,p:string)=>{
     const r=await fetch("/api/catalog?source="+s+"&path="+encodeURIComponent(p));
@@ -337,28 +284,8 @@ export default function Home(){
   };
 
   const play=(m:Item)=>{
-    setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setPlaybackError("");setPlaybackProviders([]);setPlaybackProviderIndex(0);setDetailError("");
-    setPlayerContentId("");setResumeSeconds(0);setPendingDirectResume(0);setAnimeAudio("sub");
-  };
-
-  const tryNextPlaybackProvider=()=>{
-    const nextIndex=playbackProviderIndex+1;
-    const nextProvider=playbackProviders[nextIndex];
-    if(!nextProvider){
-      setPlaybackError("No more playback sources are available for this title.");
-      return;
-    }
-    setPlaybackProviderIndex(nextIndex);
-    setPlaybackUrl(nextProvider.url);
-    setPlaybackError("");
-  };
-
-  const selectPlaybackProvider=(index:number)=>{
-    const provider=playbackProviders[index];
-    if(!provider)return;
-    setPlaybackProviderIndex(index);
-    setPlaybackUrl(provider.url);
-    setPlaybackError("");
+    setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");setPlaybackError("");setDetailError("");
+    setPlayerContentId("");setResumeSeconds(0);setPendingDirectResume(0);setStartAt("");
   };
 
   useEffect(()=>{
@@ -369,44 +296,36 @@ export default function Home(){
     }
     const controller=new AbortController();
     const title=String(selected.title||selected.name||"");
-    const requestDetails=async()=>{
-      let imdbId=String(selected.imdbId||selected.imdb_id||selected.imdbID||"");
-      if(!/^tt\d+$/i.test(imdbId)&&!isGameItem(selected)){
-        const posterParams=new URLSearchParams({title,year:String(selected.year||""),type:String(selected.type||selected.media_type||"movie")});
-        const posterResponse=await fetch("/api/poster?"+posterParams.toString(),{signal:controller.signal});
-        if(!posterResponse.ok)throw new Error("IMDb ID lookup returned HTTP "+posterResponse.status);
-        const posterPayload=await posterResponse.json();
-        imdbId=typeof posterPayload.imdbId==="string"?posterPayload.imdbId:"";
-      }
-      const params=new URLSearchParams({
-        id:String(selected.id),
-        title,
-        type:String(selected.type||selected.media_type||(String(selected.id).startsWith("game-")?"game":"movie")),
-        imdb_id:imdbId
-      });
-      const tmdbId=String(selected.tmdbId||selected.tmdb_id||"");
-      if(tmdbId)params.set("tmdb_id",tmdbId);
-      const response=await fetch("/api/title?"+params.toString(),{signal:controller.signal,cache:"no-store"});
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok||!payload.available||!payload.title){
-        throw new Error(payload.message||payload.error||"Title details could not be loaded.");
-      }
-      return payload;
-    };
+    const type=String(selected.type||selected.media_type||(String(selected.id).startsWith("game-")?"game":isTvItem(selected)?"tv":"movie"));
+    const imdbId=String(selected.imdbId||selected.imdb_id||selected.imdbID||"");
+    const tmdbId=String(selected.tmdbId||selected.tmdb_id||"");
     setTitleDetails(null);setTitleDetailsLoading(true);setTitleDetailsMessage("");
     setTitleDetailsMetadataAvailable(false);setTitleDetailsError("");
-    requestDetails()
-      .then(payload=>{
+    void (async()=>{
+      const params=new URLSearchParams({id:String(selected.id),title,type});
+      if(imdbId)params.set("imdb_id",imdbId);
+      if(tmdbId)params.set("tmdb_id",tmdbId);
+      if(!imdbId&&type!=="game"&&title.length>=2){
+        const posterParams=new URLSearchParams({title,year:String(selected.year||""),type:isTvItem(selected)?"tv":"movie"});
+        const posterResponse=await fetch("/api/poster?"+posterParams.toString(),{signal:controller.signal,cache:"force-cache"});
+        if(posterResponse.ok){
+          const posterPayload=await posterResponse.json();
+          if(typeof posterPayload.imdbId==="string"&&/^tt\d+$/i.test(posterPayload.imdbId))params.set("imdb_id",posterPayload.imdbId);
+        }
+      }
+      const response=await fetch("/api/title?"+params.toString(),{signal:controller.signal,cache:"no-store"});
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok||!payload.available||!payload.title){
+          throw new Error(payload.message||payload.error||"Title details could not be loaded.");
+        }
         setTitleDetails(payload.title);
         setTitleDetailsMessage(typeof payload.message==="string"?payload.message:"");
         setTitleDetailsMetadataAvailable(Boolean(payload.metadata_available));
-      })
-      .catch(error=>{
+    })().catch(error=>{
         if(error instanceof Error&&error.name==="AbortError")return;
         console.error("Title details could not be loaded",error);
         setTitleDetailsError("Extra title details are temporarily unavailable. Showing the information available in the Streamivio catalog.");
-      })
-      .finally(()=>{if(!controller.signal.aborted)setTitleDetailsLoading(false);});
+      }).finally(()=>{if(!controller.signal.aborted)setTitleDetailsLoading(false);});
     return()=>controller.abort();
   },[selected]);
 
@@ -416,52 +335,38 @@ export default function Home(){
       setPlaybackError("Games are listed for discovery, not streamed in Streamivio. Use the official game page above for platform and purchase information.");
       return;
     }
-    if(isTvItem(selected)&&(!/^\d{1,3}$/.test(season)||Number(season)<1||!/^\d{1,4}$/.test(episode)||Number(episode)<1)){
-      setPlaybackError("Choose a valid season and episode before playing this series.");
-      return;
-    }
-    setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");setPlaybackProviders([]);setPlaybackProviderIndex(0);
+    setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");
     const kind:"movie"|"tv"=isTvItem(selected)?"tv":"movie";
     const resolvedImdbId=String(selected.imdbId||selected.imdb_id||selected.imdbID||titleDetails?.imdbId||titleDetails?.imdb_id||titleDetails?.imdbID||"");
-    const resolvedTmdbId=String(selected.tmdbId||selected.tmdb_id||titleDetails?.tmdbId||titleDetails?.tmdb_id||"");
     try{
       // Prefer authorized catalog URLs; otherwise ask the server to resolve a known title ID.
-      const resolvedAnimeId=String(selected.animeId||selected.anime_id||titleDetails?.animeId||titleDetails?.anime_id||"");
-      const playbackParams=new URLSearchParams({id:String(selected.id),title:String(selected.title||selected.name||""),type:String(selected.type||selected.media_type||(isGameItem(selected)?"game":"movie")),imdb_id:resolvedImdbId,tmdb_id:resolvedTmdbId});
-      if(resolvedAnimeId)playbackParams.set("anime_id",resolvedAnimeId);
-      if(kind==="tv"){playbackParams.set("season",season);playbackParams.set("episode",episode);}
-      if(isAnimeItem(selected))playbackParams.set("audio",animeAudio);
+      const playbackParams=new URLSearchParams({id:String(selected.id),title:String(selected.title||selected.name||""),type:String(selected.type||selected.media_type||(isGameItem(selected)?"game":"movie")),imdb_id:resolvedImdbId});
+      if(kind==="tv"&&season.trim()&&episode.trim()){playbackParams.set("season",season);playbackParams.set("episode",episode);}
+      if(startAt.trim())playbackParams.set("startAt",startAt.trim());
       const response=await fetch("/api/playback?"+playbackParams.toString(),{cache:"no-store"});
       const data=await response.json().catch(()=>({}));
-      if(response.ok&&data.available&&Array.isArray(data.providers)){
-        const providers=data.providers.filter((provider:unknown):provider is PlaybackProvider=>{
-          if(!provider||typeof provider!=="object")return false;
-          const value=provider as Partial<PlaybackProvider>;
-          return typeof value.id==="string"&&typeof value.name==="string"&&typeof value.url==="string"
-            &&isTrustedPlaybackProviderUrl(value.id,value.url);
-        });
-        if(providers.length===0)throw new Error("The playback service returned no valid provider URLs.");
-        setPlaybackProviders(providers);setPlaybackProviderIndex(0);
-        setPlaybackUrl(providers[0].url);setPlaybackFormat("external");
-        setPlayerContentId(String(resolvedImdbId||resolvedTmdbId||selected.id));
+      if(response.ok&&data.available&&data.provider==="bingeapi"&&data.format==="bingeapi"){
+        const approvedId=String(data.content_id||resolvedImdbId);
+        if(!/^tt\d{5,12}$/i.test(approvedId))throw new Error("BingeAPI needs a valid IMDb ID for this title.");
+        setBingeApiId(approvedId);
+        setPlayerContentId("");
+        setPlaybackUrl("bingeapi");
+        setPlaybackFormat("bingeapi");
         return;
       }
-      if(response.ok&&data.available&&typeof data.stream_url==="string"){
-        const providerUrl=new URL(data.stream_url);
-        if(providerUrl.protocol!=="https:"||providerUrl.username||providerUrl.password)throw new Error("The authorized playback resolver returned an invalid player URL.");
-        if(!["mp4","hls","external"].includes(data.format))throw new Error("The authorized playback resolver returned an unsupported media format.");
-        const directProgressId=String(resolvedImdbId||resolvedTmdbId||selected.id);
-        let initialStart=resumeOverride!==undefined?resumeOverride:0;
+      if(response.ok&&data.available&&(typeof data.stream_url==="string"||typeof data.player_url==="string")){
+        const directProgressId=String(resolvedImdbId||selected.id);
+        let initialStart=resumeOverride!==undefined?resumeOverride:(startAt.trim()?Number(startAt):0);
         if(!initialStart){
           try{initialStart=Number(localStorage.getItem(progressKeyFor(directProgressId))||0);}catch{initialStart=0;}
         }
         setPlayerContentId(directProgressId);
         setPendingDirectResume(Number.isFinite(initialStart)&&initialStart>0?initialStart:0);
-        setPlaybackUrl(providerUrl.toString());setPlaybackFormat(data.format);return;
+        if(data.format!=="mp4"&&data.format!=="hls")throw new Error("The configured media source must be MP4 or HLS.");
+        setPlaybackUrl(data.stream_url);setPlaybackFormat(data.format);return;
       }
-
       if(!response.ok||!data.available){
-        throw new Error(data.message||data.error||"No authorized playback source is configured for this title.");
+        throw new Error(data.message||data.error||"No authorised playback provider is configured for this title.");
       }
       throw new Error("The playback resolver returned an unsupported response. Please try again.");
     }catch(error){
@@ -470,14 +375,6 @@ export default function Home(){
       setPlaybackLoading(false);
     }
   };
-
-  useEffect(()=>{
-    if(!playerContentId)return;
-    try{
-      const saved=Number(localStorage.getItem(progressKeyFor(playerContentId))||0);
-      setResumeSeconds(Number.isFinite(saved)&&saved>0?saved:0);
-    }catch{setResumeSeconds(0);}
-  },[playerContentId]);
 
   const runSearch=async(query:string,category:string,country=searchCountry,year=searchYear,ageRating=searchAgeRating,sort=searchSort)=>{
     if(query.trim().length<2){
@@ -573,24 +470,13 @@ export default function Home(){
       .then(async response=>{
         const data=await response.json();
         if(!response.ok)throw new Error(data.error||"Anime catalog unavailable");
-        const anime=(Array.isArray(data.results)?data.results:[]).map((x:any):Item=>({...x,name:x.title,source:x.source||"Anime"}));
+        const anime:Item[]=(Array.isArray(data.results)?data.results:[]).map((x:any)=>({...x,name:x.title,source:x.source||"Anime"}));
         setRows(current=>({...current,"Anime Spotlight":anime}));
+        const demonSlayer=anime.find(item=>/demon slayer/i.test(String(item.title||item.name||"")));
+        if(demonSlayer)setHero(demonSlayer);
       })
       .catch(error=>console.error("Anime catalog could not be loaded",error))
       .finally(()=>setLoading(false));
-  },[]);
-
-  useEffect(()=>{
-    fetch("/api/search?scope=all&popular=1&sort=year&limit=20")
-      .then(async response=>{
-        const data=await response.json();
-        if(!response.ok)throw new Error(data.error||"Recent releases catalog unavailable");
-        setRecentReleases(Array.isArray(data.results)?data.results as Item[]:[]);
-      })
-      .catch(error=>{
-        console.error("Recent releases could not be loaded",error);
-        setRecentReleasesError("Recent releases are temporarily unavailable.");
-      });
   },[]);
 
   useEffect(()=>{
@@ -630,18 +516,6 @@ export default function Home(){
   },[]);
 
   useEffect(()=>{
-    const load=async(franchise:"marvel"|"dc")=>{
-      const response=await fetch(`/api/search?scope=all&popular=1&franchise=${franchise}&limit=100`);
-      const data=await response.json();
-      if(!response.ok)throw new Error(data.error||`${franchise} collection unavailable`);
-      const items=Array.isArray(data.results)?data.results as Item[]:[];
-      if(franchise==="marvel")setFranchiseMarvel(items);
-      else setFranchiseDc(items);
-    };
-    Promise.all([load("marvel"),load("dc")]).catch(error=>console.error("Franchise collections could not be loaded",error));
-  },[]);
-
-  useEffect(()=>{
     const query=q.trim();
     searchAbort.current?.abort();
     if(query.length<2){
@@ -671,58 +545,34 @@ export default function Home(){
 
   const add=(m:Item)=>{if(!list.some(x=>x.id===m.id))setList(list.concat(m))};
   const detailTitle=titleDetails||selected;
+  const detailCastMembers:CastMember[]=Array.isArray(detailTitle?.castMembers)
+    ?detailTitle.castMembers.filter((member:unknown):member is CastMember=>Boolean(member)&&typeof member==="object"&&typeof (member as CastMember).name==="string"&&(typeof (member as CastMember).imageUrl==="string"||(member as CastMember).imageUrl===null))
+    :Array.isArray(detailTitle?.cast)
+      ?detailTitle.cast.filter((name:unknown):name is string=>typeof name==="string").map((name:string)=>({name,imageUrl:null}))
+      :[];
 
-  return <main className="min-h-screen bg-[#090b10] pb-24 lg:ml-20 lg:pb-12">
+  return <main className={"min-h-screen pb-24 lg:pb-12 transition-colors "+(nightMode?"bg-[#020304] text-zinc-100":"bg-black text-white")}>
     {!welcomeDismissed&&<OpeningScreen onEnter={()=>{setBrowse("Home");setQ("");setSelected(null);setWelcomeDismissed(true);}} />}
-    <aside className="site-sidebar fixed left-0 top-0 z-50 hidden h-screen w-20 flex-col items-center border-r border-white/10 py-5 lg:flex">
-      <button onClick={()=>{setBrowse("Home");setQ("");}} aria-label="Streamivio home" className="mb-10 flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500 text-lg font-black text-[#06111d] shadow-lg shadow-sky-500/20">S</button>
-      <div className="flex flex-1 flex-col items-center gap-3">
-        {[
-          {label:"Home",icon:HomeIcon},
-          {label:"Movies",icon:Clapperboard},
-          {label:"TV Shows",icon:Tv},
-          {label:"Anime",icon:Compass},
-          {label:"Manga",icon:BookOpen},
-          {label:"Documentaries",icon:FileVideo},
-          {label:"Kids & Family",icon:Users},
-          {label:"Reality",icon:Trophy},
-          {label:"Games",icon:Gamepad2},
-          {label:"My List",icon:Bookmark}
-        ].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} title={label} aria-label={label} className={`sidebar-link flex h-11 w-11 items-center justify-center rounded-xl transition ${browse===label||(browse==="Home"&&label==="Home")?"active":"text-zinc-500 hover:bg-white/10 hover:text-white"}`}><Icon className="h-5 w-5"/></button>)}
-      </div>
-      <a href="/subscribe" title="Subscription" aria-label="Subscription" className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 transition hover:bg-white/10 hover:text-white"><CreditCard className="h-5 w-5"/></a>
-      <a href="/sign-in" title="Account" aria-label="Account" className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/5 text-zinc-500 transition hover:bg-white/10 hover:text-white">{authUser?.photoURL?<img src={authUser.photoURL} alt={authUser.displayName||"Google profile"} referrerPolicy="no-referrer" className="h-full w-full object-cover"/>:<UserRound className="h-5 w-5"/>}</a>
-    </aside>
-
-    <header className="site-topbar fixed left-0 right-0 top-0 z-40 flex h-16 items-center gap-4 px-4 lg:left-20 lg:px-8">
-      <button onClick={()=>{setBrowse("Home");setQ("");}} aria-label="Streamivio home" className="shrink-0 lg:hidden"><StreamivioLogo className="text-[19px]"/></button>
-      <div className="hidden lg:block"><StreamivioLogo className="text-[20px]"/></div>
-      <div className="hidden items-center gap-4 text-xs text-zinc-400 xl:flex">
-        <span className="text-zinc-600">/</span><span className="font-medium text-zinc-300">{browse}</span>
-      </div>
-      <div className="ml-auto flex items-center gap-3">
-        <form onSubmit={submitSearch} role="search" className="relative flex items-center">
-          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-zinc-400"/>
-          <input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")setQ("");}} placeholder="Search movies, shows, anime..." aria-label="Search movies, TV, documentaries, kids shows, reality, anime and games" autoComplete="off" maxLength={100} className="w-36 rounded-full border border-white/10 bg-white/[0.06] py-2 pl-9 pr-8 text-xs outline-none transition placeholder:text-zinc-500 focus:w-52 focus:border-white/30 sm:w-48"/>
-          {q&&<button type="button" onClick={()=>setQ("")} aria-label="Clear search" className="absolute right-3 text-zinc-400 hover:text-white"><X className="h-3.5 w-3.5"/></button>}
-        </form>
-        <button onClick={()=>{setBrowse("My List");setQ("");}} className="hidden text-xs font-semibold text-zinc-300 hover:text-white sm:block">My List</button>
-        {authUser?<><div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-white/15 bg-white/5">{authUser.photoURL?<img src={authUser.photoURL} alt={authUser.displayName||"Profile"} referrerPolicy="no-referrer" className="h-full w-full object-cover"/>:<UserRound className="h-4 w-4 text-zinc-300"/>}</div><span title={authUser.email} className="hidden max-w-28 truncate text-xs text-zinc-300 lg:block">{authUser.displayName||authUser.email}</span><button onClick={()=>void signOut()} className="text-xs font-semibold text-zinc-300 hover:text-white">Sign out</button></>:<a href="/sign-in" className="whitespace-nowrap text-xs font-semibold text-zinc-200 hover:text-white">{authStatusLoading?"Checking…":"Sign in"}</a>}
-        <a href="/subscribe" aria-label="Open Streamivio subscription plans" className="rounded-full bg-sky-500 px-4 py-2 text-xs font-bold text-[#06111d] transition hover:bg-sky-400 sm:text-sm">Subscribe</a>
-      </div>
+    <header className="site-topbar fixed left-0 right-0 top-0 z-40 flex h-[68px] items-center gap-4 border-b border-white/10 bg-black/90 px-4 backdrop-blur-xl md:px-6">
+      <button onClick={()=>{setBrowse("Home");setQ("");}} aria-label="Streamivio home" className="flex shrink-0 items-center"><StreamivioLogo className="text-[19px]"/></button>
+      <nav className="hidden items-center gap-1 xl:flex">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition ${browse===label?"bg-purple-800 text-white":"text-zinc-300 hover:bg-white/10"}`}><Icon className="h-4 w-4"/>{label}</button>)}
+      <a href="/manga" className="flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10"><BookOpen className="h-4 w-4"/>Manga</a><a href="/download" className="flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10">↓ Download</a><button onClick={()=>setBrowse("My List")} className="rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10">My List</button></nav>
+      <div className="ml-auto flex min-w-0 items-center gap-2"><form onSubmit={submitSearch} role="search" className="relative flex items-center"><Search className="pointer-events-none absolute left-3 h-4 w-4 text-zinc-400"/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")setQ("");}} placeholder="Search movies, shows, anime..." aria-label="Search titles" autoComplete="off" maxLength={100} className="w-36 rounded-full border border-white/10 bg-white/[0.06] py-2 pl-9 pr-8 text-xs outline-none focus:border-purple-400 sm:w-48 lg:w-64"/>{q&&<button type="button" onClick={()=>setQ("")} aria-label="Clear search" className="absolute right-3 text-zinc-400"><X className="h-3.5 w-3.5"/></button>}</form>
+      <button type="button" onClick={()=>setFocusMode(v=>!v)} title="Focus mode" className="hidden rounded-full px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 lg:block">{focusMode?"Focus on":"Focus"}</button><a href="/subscribe" className="hidden rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-600 sm:block">Subscribe</a>{authUser?<button onClick={()=>void signOut()} title="Sign out" className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-700 text-sm">{authUser.photoURL?<img src={authUser.photoURL} alt="Profile" className="h-full w-full rounded-full object-cover"/>:"S"}</button>:<a href="/sign-in" className="whitespace-nowrap rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-purple-600">Sign in</a>}</div>
     </header>
-
-    <nav className="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-50 grid grid-cols-6 border-t border-white/10 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 lg:hidden">
-      {[
-        {label:"Home",icon:HomeIcon},
-        {label:"Movies",icon:Clapperboard},
-        {label:"TV Shows",icon:Tv},
-        {label:"Manga",icon:BookOpen},
-        {label:"My List",icon:Bookmark},
-        {label:"Plans",icon:CreditCard}
-      ].map(({label,icon:Icon})=><button key={label} onClick={()=>{if(label==="Plans"){window.location.href="/subscribe";return;}setBrowse(label);setQ("");}} className={`flex flex-col items-center gap-1 py-1 text-[10px] ${browse===label?"text-white":"text-zinc-500"}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}
-    </nav>
-
+    <div className="h-[68px]"/>
+    <aside className="figma-side-rail" aria-label="Streamivio shortcuts">
+      <button type="button" onClick={()=>{setBrowse("Home");setQ("");}} aria-label="Home" title="Home"><HomeIcon/></button>
+      <button type="button" onClick={()=>{setBrowse("Movies");setQ("");}} aria-label="Movies" title="Movies"><Clapperboard/></button>
+      <button type="button" onClick={()=>{setBrowse("TV Shows");setQ("");}} aria-label="TV Shows" title="TV Shows"><Tv/></button>
+      <button type="button" onClick={()=>{setBrowse("Anime");setQ("");}} aria-label="Anime" title="Anime"><Compass/></button>
+      <button type="button" onClick={()=>{setBrowse("Games");setQ("");}} aria-label="Games" title="Games"><Gamepad2/></button>
+      <a href="/manga" aria-label="Manga" title="Manga"><BookOpen/></a>
+      <span className="figma-side-spacer"/>
+      <button type="button" onClick={()=>setBrowse("My List")} aria-label="My List" title="My List"><Bookmark/></button>
+      {authUser?<button type="button" onClick={()=>void signOut()} aria-label="Sign out" title="Sign out" className="figma-side-avatar">{authUser.photoURL?<img src={authUser.photoURL} alt=""/>:<UserRound/>}</button>:<a href="/sign-in" aria-label="Sign in" title="Sign in"><UserRound/></a>}
+    </aside>
+    <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/10 bg-black/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 xl:hidden">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex flex-col items-center gap-1 py-1 text-[10px] ${browse===label?"text-purple-300":"text-zinc-500"}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}<a href="/manga" className="flex flex-col items-center gap-1 py-1 text-[10px] text-zinc-500"><BookOpen className="h-5 w-5"/><span>Manga</span></a></nav>
     {q.trim()&&<section className="relative mx-4 mt-16 min-h-[55vh] rounded-xl bg-[#181818] p-5 sm:mx-6 md:mx-9 md:p-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -783,29 +633,23 @@ export default function Home(){
       {results.length>0&&searchOffset<searchTotal&&<div className="mt-6 flex justify-center"><button type="button" onClick={()=>void loadMoreSearch()} disabled={searchLoadingMore} className="rounded-full border border-white/20 px-5 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-50">{searchLoadingMore?"Loading…":"Load more results"}</button></div>}
     </section>}
 
-    {!q.trim()&&hero&&<header className="hero-shell relative mt-16 overflow-hidden">
+    {!q.trim()&&hero&&<header className="hero-shell relative overflow-hidden">
       <div className="hero-art absolute inset-0">{hero.backdrop||hero.poster?<img src={hero.backdrop||hero.poster||""} alt="" className="h-full w-full object-cover"/>:<CatalogPoster item={hero} className="h-full w-full opacity-40" imageClassName="h-full w-full object-cover"/>}</div>
       <div className="hero-shade absolute inset-0"/>
       <div className="hero-content relative z-10 flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-40 sm:px-8 sm:pb-12 md:px-12 md:pb-14">
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-[.3em] text-sky-300">Featured premiere</div>
+        <div className="mb-2 text-[10px] font-bold uppercase tracking-[.3em] text-sky-300">Featured for you</div>
         <div className="mb-1 text-[10px] font-bold uppercase tracking-[.35em] text-zinc-200">Only on Streamivio</div>
         <h1 className="max-w-xl text-4xl font-black leading-[.95] tracking-tight text-white drop-shadow-2xl sm:text-5xl md:text-6xl">{hero.title||hero.name}</h1>
         <div className="mt-3 flex items-center gap-2 text-[11px] text-zinc-200 sm:text-xs"><span>{hero.source}</span><span className="h-1 w-1 rounded-full bg-zinc-400"/><span>{hero.year}</span><span className="h-1 w-1 rounded-full bg-zinc-400"/>HD</div>
         <p className="mt-2 max-w-md line-clamp-3 text-xs leading-5 text-zinc-100 drop-shadow sm:text-sm">{hero.overview||"Discover movies, series and anime."}</p>
-        <div className="mt-5 flex gap-3"><button onClick={()=>setSelected(hero)} className="flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-zinc-200"><Film className="h-3.5 w-3.5"/>Explore</button><button onClick={()=>setSelected(hero)} className="flex items-center gap-1.5 rounded-full border border-white/30 bg-black/25 px-5 py-2.5 text-xs font-bold text-white backdrop-blur hover:bg-white/15"><Plus className="h-3.5 w-3.5"/>More Info</button></div>
+        <div className="mt-5 flex gap-3"><button onClick={()=>setSelected(hero)} className="flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-zinc-200"><Play className="h-3.5 w-3.5 fill-black"/>Watch Now</button><button onClick={()=>add(hero)} className="flex items-center gap-1.5 rounded-full border border-white/30 bg-black/25 px-5 py-2.5 text-xs font-bold text-white backdrop-blur hover:bg-white/15"><Plus className="h-3.5 w-3.5"/>My List</button></div>
       </div>
+      {browse!=="Anime"&&<aside className="absolute right-5 top-5 z-20 w-[min(90vw,340px)] rounded-2xl border border-purple-400/25 bg-black/80 p-4 shadow-[0_0_35px_rgba(140,40,220,.22)] backdrop-blur-xl sm:right-8 sm:top-8"><div className="flex items-center gap-2 text-sm font-bold"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Avengers%20Doomsday%20logo.png" alt="" className="h-8 w-auto max-w-12 object-contain"/>Avengers: Doomsday</div><DoomsdayCountdown/></aside>}
     </header>}
 
-    {loading&&!hero&&<div className="flex min-h-screen items-center justify-center text-zinc-400"><div className="text-center"><div className="mb-4 flex justify-center"><StreamivioLogo className="text-3xl"/></div><div>Loading your entertainment...</div></div></div>}
+    {loading&&!hero&&<div className="mx-4 mt-6 rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 text-xs text-zinc-400 md:mx-12">Catalog shelves are loading in the background. You can still browse Streamivio.</div>}
 
     {!q.trim()&&<div className="relative z-10 mx-auto max-w-[1700px] pt-5">
-      {browse==="Home"&&<Row title="Continue Watching" items={continueWatching} onOpen={play}/>}
-      {browse==="Home"&&<Row title="Popular Movies" items={(rows["Movies to Explore"]||[]).slice(0,20)} onOpen={play}/>}
-      {browse==="Home"&&<Row title="Trending Shows" items={(rows["TV to Explore"]||[]).slice(0,20)} onOpen={play}/>}
-      {browse==="Home"&&<Row title="Recommended for You" items={recommendations} onOpen={play}/>}
-      {browse==="Home"&&<Row title="Recent Releases" items={recentReleases} onOpen={play}/>}
-      {browse==="Home"&&<Row title="Marvel Collection" items={franchiseMarvel.length?franchiseMarvel:franchiseMarvelLocal} onOpen={play}/>}
-      {browse==="Home"&&<Row title="DC Collection" items={franchiseDc.length?franchiseDc:franchiseDcLocal} onOpen={play}/>}
       {browse==="Games"&&gamesLoading&&<div className="mb-4 flex items-center gap-2 px-4 text-sm text-zinc-400 md:px-12"><LoaderCircle className="h-4 w-4 animate-spin"/>Loading games from the local catalog…</div>}
       {browse==="Movies"&&<div className="mb-5 flex flex-wrap items-center gap-2 px-4 md:px-12">
         <span className="mr-1 text-xs text-zinc-400">Genre</span>
@@ -818,8 +662,8 @@ export default function Home(){
         >{label}</button>)}
         {movieShelfLoading&&<LoaderCircle aria-label="Loading movies" className="h-4 w-4 animate-spin text-zinc-400"/>}
       </div>}
-      {browse==="Home"&&recentReleasesError&&<p role="status" className="mb-4 px-4 text-sm text-amber-300 md:px-12">{recentReleasesError}</p>}
-      {browse==="My List"
+      
+      {!q.trim()&&browse==="Home"&&!focusMode&&<div className="relative z-10 mx-auto max-w-[1700px] pt-5"><section className="mb-7"><div className="mb-3 flex items-center justify-between px-4 md:px-12"><h2 className="text-lg font-black">Trending Now</h2><span className="text-xs text-zinc-500">Popular titles</span></div><div className="scrollbar-hide flex gap-3 overflow-x-auto px-4 pb-4 md:px-12">{Object.values(rows).flat().filter((item,i,all)=>all.findIndex(x=>String(x.id)===String(item.id))===i).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,12).map(item=><button key={String(item.id)} onClick={()=>setSelected(item)} className="min-w-[150px] max-w-[210px] text-left"><div className="aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-zinc-900"><CatalogPoster item={item} className="h-full w-full" imageClassName="h-full w-full object-cover"/></div><p className="mt-2 truncate text-sm font-bold">{item.title||item.name}</p><p className="text-xs text-zinc-500">{item.year||""}</p></button>)}</div></section><section className="mb-8 px-4 md:px-12"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">Popular Franchises</h2><span className="text-xs text-zinc-500">Explore collections</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{["Marvel","DC","Star Wars","Harry Potter","One Piece","Fast & Furious"].map((name,index)=><button key={name} onClick={()=>{setQ(name);void runSearch(name,"all","","","","relevance");}} className={"flex min-h-24 items-end rounded-xl border border-white/10 p-4 text-left font-black shadow-lg hover:brightness-125 "+["bg-gradient-to-br from-red-950 to-black","bg-gradient-to-br from-blue-950 to-black","bg-gradient-to-br from-indigo-950 to-black","bg-gradient-to-br from-amber-950 to-black","bg-gradient-to-br from-orange-950 to-black","bg-gradient-to-br from-slate-950 to-black"][index]}>{name}</button>)}</div></section></div>}{!focusMode&&<><section className="mb-8 px-4 md:px-12"><h2 className="mb-3 text-lg font-black">Watch to prepare for Avengers: Doomsday</h2><p className="mb-4 text-xs text-zinc-500">Suggested catch-up titles for the multiverse saga.</p><div className="scrollbar-hide flex gap-3 overflow-x-auto pb-4">{[["Captain America: The First Avenger","2011"],["The Avengers","2012"],["Captain America: The Winter Soldier","2014"],["Avengers: Age of Ultron","2015"],["Captain America: Civil War","2016"],["Doctor Strange","2016"],["Thor: Ragnarok","2017"],["Avengers: Infinity War","2018"],["Avengers: Endgame","2019"],["Loki","2021"],["Doctor Strange in the Multiverse of Madness","2022"],["Black Panther: Wakanda Forever","2022"],["Ant-Man and the Wasp: Quantumania","2023"],["The Marvels","2023"],["Deadpool & Wolverine","2024"],["Captain America: Brave New World","2025"],["Thunderbolts*","2025"],["The Fantastic Four: First Steps","2025"]].map(([title,year])=><button key={title} onClick={()=>{const match=Object.values(rows).flat().find(it=>String(it.title||it.name).toLowerCase()===title.toLowerCase());if(match)setSelected(match);else window.location.href="/discover";}} className="min-w-[135px] rounded-lg border border-white/10 bg-white/[.04] p-3 text-left hover:bg-white/10"><span className="text-[10px] text-purple-300">{year}</span><span className="mt-1 block text-xs font-bold">{title}</span></button>)}</div></section></>}{browse==="My List"
         ? <Row title="My List" items={list} onOpen={play}/>
         : Object.entries(rows)
           .filter(([title])=>browse==="Home"
@@ -836,18 +680,18 @@ export default function Home(){
     </div>}
 
 
-    {selected&&playbackUrl&&<div className="fixed inset-0 z-[70] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Streamivio video player">
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#111] px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3"><div className="min-w-0 truncate text-sm font-semibold">{selected.title||selected.name||"Now playing"} <span className="ml-2 text-xs font-normal text-zinc-500">STREAMIVIO{playbackProviders.length>0&&` · ${playbackProviders[playbackProviderIndex]?.name||"Player"}`}</span></div>{playbackProviders.length>0&&<div className="flex shrink-0 gap-1">{playbackProviders.map((provider,index)=><button key={provider.id} type="button" onClick={()=>selectPlaybackProvider(index)} aria-pressed={playbackProviderIndex===index} className={`rounded px-2 py-1.5 text-[10px] font-semibold ${playbackProviderIndex===index?"bg-sky-500/25 text-sky-200":"bg-white/10 text-zinc-300 hover:bg-white/20"}`}>{provider.name}</button>)}</div>}{isOnePieceTitle&&(playbackFormat==="mp4"||playbackFormat==="hls")&&<button type="button" onClick={()=>{setAutoSkip(value=>!value);lastAutoSkipRef.current="";}} aria-pressed={autoSkip} className={"shrink-0 rounded px-3 py-2 text-xs font-semibold "+(autoSkip?"bg-red-600 text-white":"bg-white/10 text-zinc-300 hover:bg-white/20")}>Auto-skip {autoSkip?"On":"Off"}</button>}</div>
+    {selected&&playbackUrl&&<div className="streamivio-player-shell fixed inset-0 z-[70] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Streamivio video player">
+      <div className="streamivio-player-topbar flex h-16 shrink-0 items-center justify-between border-b border-white/10 bg-[#111] px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3"><div className="min-w-0 truncate text-sm font-semibold">{selected.title||selected.name||"Now playing"} <span className="ml-2 text-xs font-normal text-zinc-500">STREAMIVIO</span></div>{isOnePieceTitle&&(playbackFormat==="mp4"||playbackFormat==="hls")&&<button type="button" onClick={()=>{setAutoSkip(value=>!value);lastAutoSkipRef.current="";}} aria-pressed={autoSkip} className={"shrink-0 rounded px-3 py-2 text-xs font-semibold "+(autoSkip?"bg-red-600 text-white":"bg-white/10 text-zinc-300 hover:bg-white/20")}>Auto-skip {autoSkip?"On":"Off"}</button>}</div>
         <button type="button" onClick={()=>{setPlaybackUrl("");setPlaybackError("");}} className="ml-4 flex shrink-0 items-center gap-2 rounded bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20"><X className="h-4 w-4"/>Back to details</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
-        {(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div>:<iframe ref={playerIframeRef} title={"Player for "+(selected.title||selected.name||"selected title")} src={playbackUrl} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onError={tryNextPlaybackProvider} className="h-full w-full border-0"/>}
+        {playbackFormat==="bingeapi"?<div className="h-full w-full overflow-y-auto p-2 sm:p-4"><BingePlayer title={String(selected.title||selected.name||"Now playing")} id={bingeApiId} kind={isTvItem(selected)?"tv":"movie"} distributionAuthorized={Boolean(bingeApiId)} season={Math.max(1,Number(season)||1)} episode={Math.max(1,Number(episode)||1)}/></div>:playbackFormat==="embed"?<iframe title={String(selected.title||selected.name||"Video player")} src={playbackUrl} className="h-full w-full border-0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div> :<p className="p-6 text-sm text-amber-200">Unsupported playback format. Configure an authorised MP4 or HLS source.</p>}
       </div>
       {isOnePieceTitle?<div className="shrink-0 border-t border-white/10 bg-[#111] px-3 py-3 sm:px-5"><div className="mb-2 flex flex-wrap items-center justify-center gap-2"><span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">One Piece episode skip markers</span><button type="button" onClick={()=>setEpisodeSkipPoint("intro","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro start</button><button type="button" onClick={()=>setEpisodeSkipPoint("intro","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro end</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits start</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits end</button></div><p className="text-center text-[10px] text-zinc-500">Set markers while the One Piece episode is playing. Saved per episode on this device.</p></div>:<div className="shrink-0 border-t border-white/10 bg-[#111] px-4 py-2 text-center text-[11px] text-zinc-500">Playback controls are available for this title.</div>}
     </div>}
-    {selected&&!playbackUrl&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-5" onClick={()=>setSelected(null)}><div className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-lg bg-[#181818] p-6" onClick={e=>e.stopPropagation()}>
-      <div className="text-xs font-bold uppercase tracking-wider text-red-400">{detailTitle?.source||selected.source}</div>
+    {selected&&!playbackUrl&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-5" onClick={()=>setSelected(null)}><div className="streamivio-title-dialog max-h-[92vh] w-full max-w-5xl overflow-auto rounded-2xl border border-white/10 bg-[#0b0d12] shadow-2xl" onClick={e=>e.stopPropagation()}><div className="title-dialog-art"><CatalogPosterImage title={String(selected.title||selected.name||"")} year={String(selected.year||"")} type={String(selected.type||selected.media_type||"movie")} imdbId={String(selected.imdbId||selected.imdb_id||selected.imdbID||"")} poster={selected.backdrop||selected.poster} className="h-full w-full" imageClassName="h-full w-full object-cover opacity-80"/><div className="title-dialog-art-shade"/></div><div className="title-dialog-content">
+      <div className="text-xs font-bold uppercase tracking-wider text-purple-300">{detailTitle?.source||selected.source}</div>
       <h2 className="mt-2 text-2xl font-bold">{detailTitle?.title||detailTitle?.name||selected.title||selected.name}</h2>
       {(detailTitle?.year||detailTitle?.rating||detailTitle?.contentRating||detailTitle?.ageRating||detailTitle?.runtime)&&<div className="mt-3 flex flex-wrap gap-3 text-sm text-zinc-400">
         {detailTitle?.year&&<span>{detailTitle.year}</span>}{(detailTitle?.contentRating||detailTitle?.ageRating)&&<span>{detailTitle.contentRating||detailTitle.ageRating}</span>}{detailTitle?.runtime&&<span>{detailTitle.runtime}</span>}{typeof detailTitle?.rating==="number"&&<span>★ {detailTitle.rating.toFixed(1)}</span>}
@@ -856,35 +700,22 @@ export default function Home(){
       {selected.platforms&&selected.platforms.length>0&&<p className="mt-2 text-sm text-zinc-400"><span className="text-zinc-200">Platforms:</span> {selected.platforms.join(", ")}</p>}
       {selected.developer&&<p className="mt-2 text-sm text-zinc-400"><span className="text-zinc-200">Developer:</span> {selected.developer}</p>}
       {selected.publisher&&<p className="mt-2 text-sm text-zinc-400"><span className="text-zinc-200">Publisher:</span> {selected.publisher}</p>}
-      {selected.url&&<a href={selected.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-red-400 hover:text-red-300">Official game page ↗</a>}
+      {selected.url&&<a href={selected.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-purple-300 hover:text-purple-300">Official game page ↗</a>}
       {titleDetailsLoading&&<p role="status" className="mt-3 text-xs text-zinc-400"><LoaderCircle className="mr-1 inline h-3.5 w-3.5 animate-spin"/>Loading title details and credits…</p>}
       {titleDetailsMessage&&!titleDetailsLoading&&!titleDetailsMetadataAvailable&&<p className="mt-3 text-xs text-zinc-500">{titleDetailsMessage}</p>}
       {titleDetailsError&&<p role="status" className="mt-3 text-xs text-amber-300">{titleDetailsError}</p>}
-      <p className="mt-3 leading-6 text-zinc-300">{detailTitle?.overview||detailTitle?.description||"A synopsis has not been added for this title yet. Check back later for more information."}</p>
+      <a className="mt-4 inline-flex rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-purple-300 hover:bg-white/10" target="_blank" rel="noreferrer" href={"https://www.youtube.com/results?search_query="+encodeURIComponent(String(detailTitle?.title||detailTitle?.name||selected.title||selected.name)+" official trailer")}>Watch trailer ↗</a><p className="mt-3 leading-6 text-zinc-300">{detailTitle?.overview||detailTitle?.description||"A synopsis has not been added for this title yet. Check back later for more information."}</p>
       {detailTitle?.directors&&detailTitle.directors.length>0&&<p className="mt-3 text-sm text-zinc-400"><span className="text-zinc-200">Director:</span> {detailTitle.directors.join(", ")}</p>}
-      {detailTitle?.castMembers&&detailTitle.castMembers.length>0?<div className="mt-4"><h3 className="mb-3 text-sm font-semibold text-zinc-200">Cast</h3><CastMemberGallery members={detailTitle.castMembers}/></div>:detailTitle?.cast&&detailTitle.cast.length>0&&<p className="mt-2 text-sm text-zinc-400"><span className="text-zinc-200">Cast:</span> {detailTitle.cast.join(", ")}</p>}
+      {detailCastMembers.length>0&&<div className="mt-5"><h3 className="mb-3 text-sm font-semibold text-zinc-200">Cast</h3><CastMemberGallery members={detailCastMembers}/></div>}
       {detailError&&<p role="status" className="mt-4 text-sm text-amber-300">{detailError}</p>}
-      {isTvItem(selected)&&<div className="mt-4 grid gap-3 rounded-lg border border-white/10 bg-black/20 p-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-xs text-zinc-300">Season
-          <input type="number" min="1" max="999" step="1" inputMode="numeric" value={season} onChange={e=>setSeason(e.target.value)} placeholder="Season number" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
-        </label>
-        <label className="grid gap-1 text-xs text-zinc-300">Episode
-          <input type="number" min="1" max="9999" step="1" inputMode="numeric" value={episode} onChange={e=>setEpisode(e.target.value)} placeholder="Episode number" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
-        </label>
-        <p className="text-[11px] text-zinc-500 sm:col-span-2">Choose a season and episode. Streamivio will try its available player sources in order.</p>
-      </div>}
-      {isAnimeItem(selected)&&<label className="mt-3 grid gap-1 text-xs text-zinc-300">Audio
-        <select value={animeAudio} onChange={event=>setAnimeAudio(event.target.value as "sub"|"dub")} className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm">
-          <option value="sub">Japanese audio · subtitles</option>
-          <option value="dub">Dubbed audio</option>
-        </select>
-      </label>}
+      <p className="mt-4 text-xs text-zinc-500">Playback uses BingeAPI for rights-approved IMDb titles, or an authorised Streamivio MP4/HLS source where configured.</p>
       {resumeSeconds>0&&<div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 px-3 py-2 text-xs text-zinc-300">
         <span>Saved playback position: {formatSeconds(resumeSeconds)}</span>
         <button type="button" onClick={()=>void startPlayback(resumeSeconds)} disabled={playbackLoading} className="rounded bg-zinc-700 px-3 py-1.5 font-semibold disabled:opacity-50">Resume</button>
       </div>}
+      {isTvItem(selected)&&<div className="mt-4 grid gap-3 rounded-lg border border-white/10 bg-black/20 p-3 sm:grid-cols-2"><label className="grid gap-1 text-xs text-zinc-300">Season<select value={season} onChange={e=>{setSeason(e.target.value);setEpisode("");}} className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"><option value="">Choose a season</option>{seasonOptions.map((entry:any)=><option key={entry.season} value={String(entry.season)}>Season {entry.season}</option>)}</select></label><label className="grid gap-1 text-xs text-zinc-300">Episode<input type="number" min="1" inputMode="numeric" disabled={!season} value={episode} onChange={e=>setEpisode(e.target.value)} placeholder="Episode number" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm disabled:opacity-50"/></label><p className="text-[11px] text-zinc-500 sm:col-span-2">Choose a season and episode, then select Play to load that episode in the player.</p></div>}
       {playbackUrl&&<div className="mt-5 overflow-hidden rounded-lg bg-black">
-        {(playbackFormat==="mp4"||playbackFormat==="hls")?<video key={playbackUrl} controls autoPlay playsInline className="aspect-video w-full" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0){video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}}}>Your browser cannot play this video format.</video>:<iframe ref={playerIframeRef} title={"Player for "+(selected.title||selected.name||"selected title")} src={playbackUrl} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full border-0"/>}
+        {(playbackFormat==="mp4"||playbackFormat==="hls")?<video key={playbackUrl} controls autoPlay playsInline className="aspect-video w-full" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0){video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}}}>Your browser cannot play this video format.</video> :<p className="p-4 text-sm text-amber-200">Unsupported playback format.</p>}
         <p className="px-3 py-2 text-xs text-zinc-400">Playback controls and available subtitle options are provided by the video player. Availability can vary by title and region.</p>
       </div>}
       {playbackError&&<p role="status" className="mt-4 text-sm text-amber-300">{playbackError}</p>}
@@ -896,6 +727,6 @@ export default function Home(){
         {isGameItem(selected)&&<p className="self-center text-xs text-zinc-400">Game discovery only — Streamivio does not stream playable game builds.</p>}
         <button onClick={()=>setSelected(null)} className="rounded bg-zinc-700 px-5 py-2 font-bold">Close</button>
       </div>
-    </div></div>}
+    </div></div></div>}
   </main>
 }

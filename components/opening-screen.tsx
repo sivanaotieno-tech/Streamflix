@@ -1,17 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowRight, Play } from "lucide-react";
 import { StreamivioLogo } from "@/components/streamivio-logo";
 
 export function OpeningScreen({ onEnter }: { onEnter: () => void }) {
+  const [entered, setEntered] = useState(false);
+
+  if (entered) return null;
+
   return (
     <section className="streamivio-opening fixed inset-0 z-[100] flex min-h-screen items-center justify-center overflow-hidden bg-[#050b14] px-5 text-white" aria-label="Welcome to Streamivio">
       <div className="opening-glow opening-glow-one" aria-hidden="true" />
       <div className="opening-glow opening-glow-two" aria-hidden="true" />
       <div className="opening-grid" aria-hidden="true" />
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center text-center">
-        <div className="opening-mark mb-9 flex h-20 w-20 items-center justify-center rounded-[1.7rem] border border-sky-300/25 bg-sky-400/10 shadow-[0_0_70px_rgba(53,168,245,.18)]">
-          <Play className="ml-1 h-9 w-9 fill-sky-300 text-sky-300" />
+        <div className="opening-mark mb-9 flex h-20 w-20 items-center justify-center rounded-[1.7rem] border border-[#35a8f5]/25 bg-[#35a8f5]/10 shadow-[0_0_70px_rgba(53,168,245,.18)]">
+          <Play className="ml-1 h-9 w-9 fill-[#35a8f5] text-[#35a8f5]" />
         </div>
         <StreamivioLogo className="text-5xl sm:text-7xl md:text-8xl" />
         <p className="mt-7 max-w-2xl text-base leading-7 text-slate-300 sm:text-xl sm:leading-8">
@@ -19,8 +24,13 @@ export function OpeningScreen({ onEnter }: { onEnter: () => void }) {
         </p>
         <button
           type="button"
-          onClick={onEnter}
-          className="group mt-10 inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-sky-400 px-8 py-4 text-sm font-black tracking-wide text-[#04111d] shadow-[0_12px_40px_rgba(53,168,245,.24)] transition duration-200 hover:-translate-y-1 hover:bg-sky-300 hover:shadow-[0_16px_50px_rgba(53,168,245,.34)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-sky-200"
+          onClick={() => {
+            setEntered(true);
+            onEnter();
+          }}
+          disabled={entered}
+          aria-busy={entered}
+          className="group mt-10 inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-[#35a8f5] px-8 py-4 text-sm font-black tracking-wide text-[#04111d] shadow-[0_12px_40px_rgba(53,168,245,.24)] transition duration-200 hover:-translate-y-1 hover:bg-[#228ed7] hover:shadow-[0_16px_50px_rgba(53,168,245,.34)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#35a8f5] disabled:cursor-wait"
         >
           Enter Streamivio
           <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />

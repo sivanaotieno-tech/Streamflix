@@ -2,12 +2,11 @@ import json
 import os
 import re
 import sys
-from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from PyMovieDb import IMDB
+import requests
 from requests.exceptions import RequestException
 
 from catalog import CatalogUnavailable, fetch_titles, get_catalog, get_categories, get_featured, get_genres, normalize
@@ -20,20 +19,6 @@ IMDB_GENRES = {
     "drama", "family", "fantasy", "history", "horror", "music", "mystery",
     "romance", "sci_fi", "sport", "thriller", "war", "western",
 }
-
-
-def decode_result(result):
-    if isinstance(result, str):
-        result = json.loads(result)
-    if not isinstance(result, dict):
-        raise ValueError("PyMovieDb returned an unexpected response")
-    return result
-
-
-def create_imdb_client():
-    client = IMDB(timeout=15)
-    client.session.get = partial(client.session.get, timeout=15)
-    return client
 
 
 def describe_video_url(stream_url):
@@ -128,20 +113,11 @@ class MetadataHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/search":
-                title = query.get("q", [""])[0].strip()
-                title_type = query.get("type", ["movie"])[0].strip().lower()
-                if len(title) < 2 or len(title) > 100:
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Search query must be between 2 and 100 characters"})
-                    return
-                if title_type not in IMDB_TYPES:
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Type must be movie or tv"})
-                    return
-                imdb = create_imdb_client()
-                data = decode_result(imdb.search(title, tv=title_type == "tv"))
-                results = data.get("results")
-                if not isinstance(results, list):
-                    raise ValueError("PyMovieDb returned no results list")
-                self.send_json(HTTPStatus.OK, {"result_count": data.get("result_count", len(results)), "results": results[:20]})
+                self.send_json(HTTPStatus.GONE, {
+                    "result_count": 0,
+                    "results": [],
+                    "error": "External IMDb search is disabled until Streamivio has a commercial metadata licence.",
+                })
                 return
 
             if path == "/popular":
@@ -153,13 +129,19 @@ class MetadataHandler(BaseHTTPRequestHandler):
                 if genre and genre not in IMDB_GENRES:
                     self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Unsupported IMDb genre"})
                     return
-                imdb = create_imdb_client()
-                method = imdb.popular_movies if title_type == "movie" else imdb.popular_tv
-                data = decode_result(method(genre=genre or None))
-                results = data.get("results")
-                if not isinstance(results, list):
-                    raise ValueError("PyMovieDb returned no results list")
-                self.send_json(HTTPStatus.OK, {"result_count": data.get("result_count", len(results)), "results": results[:50]})
+                # Popular shelves must remain available when an external metadata provider is down.
+                data = get_catalog({
+                    "type": [title_type],
+                    "genre": [genre] if genre else [""],
+                    "sort": ["rating"],
+                    "limit": ["50"],
+                    "offset": ["0"],
+                })
+                self.send_json(HTTPStatus.OK, {
+                    "result_count": data["total"],
+                    "results": data["results"],
+                    "source": "Streamivio Library",
+                })
                 return
 
             if path == "/title":
@@ -168,13 +150,7 @@ class MetadataHandler(BaseHTTPRequestHandler):
                 if local:
                     self.send_json(HTTPStatus.OK, normalize(local))
                     return
-                if not IMDB_ID_PATTERN.fullmatch(title_id):
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Use a catalog title id or a valid IMDb id (tt followed by digits)"})
-                    return
-                imdb = create_imdb_client()
-                data = decode_result(imdb.get_by_id(title_id))
-                status = HTTPStatus.NOT_FOUND if data.get("status") == HTTPStatus.NOT_FOUND else HTTPStatus.OK
-                self.send_json(status, data)
+                self.send_json(HTTPStatus.NOT_FOUND, {"id": title_id, "error": "Title is not in the local Streamivio catalogue"})
                 return
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Route not found"})
         except ValueError as error:
@@ -195,12 +171,12 @@ class MetadataHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.BAD_GATEWAY, {"result_count": 0, "results": [], "error": "IMDb search is currently unavailable"})
                 return
             if path == "/title":
-                self.send_json(HTTPStatus.BAD_GATEWAY, {"name": None, "description": "The IMDb metadata service is currently unavailable", "error": "IMDb metadata is unavailable"})
+                self.send_json(HTTPStatus.BAD_GATEWAY, {"name": None, "description": "Local title metadata is currently unavailable", "error": "Local title metadata is unavailable"})
                 return
-            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": "IMDb metadata lookup failed"})
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": "Local catalogue lookup failed"})
 
     def log_message(self, format, *args):
-        print(f"PyMovieDb service: {format % args}", file=sys.stderr, flush=True)
+        print(f"Streamivio catalog service: {format % args}", file=sys.stderr, flush=True)
 
 
 handler = MetadataHandler
@@ -209,5 +185,5 @@ if __name__ == "__main__":
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8001"))
     server = ThreadingHTTPServer((host, port), MetadataHandler)
-    print(f"PyMovieDb metadata service listening at http://{host}:{port}", flush=True)
+    print(f"Streamivio catalog service listening at http://{host}:{port}", flush=True)
     server.serve_forever()

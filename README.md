@@ -1,6 +1,6 @@
 # Streamivio
 
-Streamivio is a movie, TV, anime, documentary, kids/family and reality-entertainment discovery platform. Stories worth discovering. Movies, series, anime and more — all in one place. The website is built with Next.js and the standalone catalog/playback API is Python.
+Streamivio is a movie, TV, anime, documentary, kids/family and reality-entertainment discovery platform. The website is built with Next.js and the standalone catalog/playback API is Python.
 
 ## Catalog database (no Supabase)
 
@@ -31,8 +31,8 @@ Public API routes are configured in `vercel.json` and routed to `pymoviedb-servi
 | `GET /featured` | Highest-rated titles |
 | `GET /title?id=m-matrix` | Local title details |
 | `GET /playback?id=m-matrix` | Returns configured playback URL when available |
-| `GET /search?q=matrix&type=movie` | Optional IMDb metadata lookup |
-| `GET /popular?type=movie` | Optional IMDb popular list |
+| `GET /search?q=matrix&type=movie` | Disabled until a licensed commercial metadata provider is configured |
+| `GET /popular?type=movie` | Local editorial catalogue shelf |
 
 Examples:
 - `/catalog?type=movie`
@@ -48,38 +48,17 @@ The Next.js app also exposes `GET /api/title` for the selected title. For exampl
 /api/title?id=m-matrix&title=The%20Matrix&type=movie
 ```
 
-The response returns a `title` object with a consistent shape for the detail dialog: synopsis, release year, genres, poster, rating, age rating, runtime, cast/directors when available, cast member image URLs when supplied by the metadata service, and resolved IMDb/TMDB identifiers. Catalogue records inherit IMDb IDs from matching imported IMDb records where possible; otherwise title pages resolve an exact IMDb title/year before requesting credits. The route enriches titles with server-side metadata when the Python metadata service is configured and safely falls back to the local catalogue when enrichment is unavailable. `metadata_available` makes that distinction explicit. Movie and TV detail pages display available cast names and portraits; missing portraits use initials instead. IMDb credits and portraits require the configured metadata service to return those fields. Game records use the same detail API but remain discovery listings and are not presented as playable video streams.
+The response returns a consistent local `title` object for records in Streamivio's editorial catalogue and can enrich matching titles on demand with publicly reachable IMDb suggestion and Cinemeta metadata endpoints. Results are best-effort and may be incomplete or unavailable. This integration is not a commercial metadata licence; verify provider terms and artwork rights before commercial production use. Game records remain discovery listings and are not presented as playable video streams.
 
-## Expanded IMDb catalogue
+## Editorial catalogue
 
-Streamivio now merges its hand-curated titles with a generated IMDb chart catalogue. The importer uses the MIT-licensed [hooshid/imdb-scraper](https://github.com/hooshid/imdb-scraper) PHP library and imports IMDb's Top 250 Movies and Top 250 TV charts (up to 500 chart entries before duplicate removal). The original hand-curated records take precedence when a title/year already exists.
-
-- Generated data: `app/data/imdb-catalog.ts`
-- Importer: `catalog-importer/import.php`
-- Dependency: `hooshid/imdb-scraper` via Composer
-- Refresh: GitHub Actions → **Refresh IMDb catalogue** → **Run workflow**, or the scheduled weekly run
-- The importer stores IMDb IDs and poster URLs from chart metadata; it does not download poster files or video files.
-- IMDb charts are a curated subset, **not the entire IMDb database**. Search can continue using the configured metadata service for titles outside the local charts.
-- `app/data/expanded-catalog.ts` adds an editorial collection including the MCU, DC screen titles, anime, and popular films and series. Records carry IMDb IDs for exact title matching and poster lookup.
-- Posters load on demand through `GET /api/poster`; movie and series detail pages use the same lookup when a local poster URL is missing. Amazon and TMDB poster/cast images are fetched through the same-origin `GET /api/poster/image` proxy, which validates the host, redirect destination, image type, and size before caching the response.
-- Homepage franchise shelves use `GET /api/search?franchise=marvel` and `GET /api/search?franchise=dc` to include the full locally catalogued franchise collection.
-
-To run the importer locally (PHP 8+, Composer, cURL):
-
-```powershell
-cd catalog-importer
-composer install
-cd ..
-php catalog-importer/import.php
-```
-
-The website's playback endpoint prefers an explicit catalog `video_url` or the server-side `STREAMIVIO_RESOLVER_URL`. When those do not provide a player, it offers BingeAPI, Varkai, and VidSrc embed players in that order. Configure and use these providers only for titles Streamivio is authorized to distribute.
+The bundled catalogue contains Streamivio-authored editorial records and manually selected titles. On-demand poster and title metadata lookup uses public IMDb suggestion and Cinemeta endpoints; it is not guaranteed to cover every title and does not establish commercial rights to metadata or artwork. Verify applicable provider terms and rights before commercial use. Add catalogue records only from independently sourced information and artwork Streamivio is permitted to use.
 
 ## Search
 
-The website's `GET /api/search` endpoint supports `scope=all|movies|tv|anime|documentaries|kids|reality|games`, optional `franchise=marvel|dc`, country/year/age-rating/genre filters, and sorting by best match, rating, newest year, or title. Search is case-, accent-, and punctuation-insensitive and ranks title matches above plot matches; the Python catalog also tolerates small spelling mistakes and searches overview text, genres, alternate titles, keywords, cast, and directors when those fields are present.
+The website's `GET /api/search` endpoint supports `scope=all|movies|tv|anime|documentaries|kids|reality|games`, optional country/year/age-rating/genre filters, and sorting by best match, rating, newest year, or title. Search is case-, accent-, and punctuation-insensitive and ranks title matches above plot matches; the Python catalog also tolerates small spelling mistakes and searches overview text, genres, alternate titles, keywords, cast, and directors when those fields are present.
 
-For the `all`, `movies`, and `tv` scopes, the website can supplement a short local result set with server-side IMDb title-search results when the Python service is configured through `PYMOVIEDB_SERVICE_URL` or `PYMOVIEDB_API_URL`. Results are merged to avoid duplicate titles, while games remain discovery entries with official-site links rather than video playback. If an external search source fails, the API reports it in `unavailable` and preserves results from sources that still respond.
+Search currently uses the bundled Streamivio editorial catalogue only. IMDb/Cinemeta lookup enriches title detail and poster requests, but is not used as a search index. Games remain discovery entries with official-site links rather than video playback.
 
 Example: `/api/search?q=matrx&scope=all&sort=relevance` can find "The Matrix" despite a small typo; `/api/search?q=space&scope=movies&sort=year` orders matching movies by newest year.
 
@@ -107,17 +86,17 @@ The sign-in API returns a clear configuration error until these values exist and
 
 ## Subscription payments
 
-The membership page at `/subscribe` requires a verified Streamivio account. It creates an IntaSend hosted checkout for the server-defined plan price and uses the account's verified email address (the browser cannot override it). The current plan prices are KSh 299/2,990 for Plus monthly/yearly and KSh 499/4,990 for Premium monthly/yearly. Payment options depend on what IntaSend has enabled for the account and currency.
+The membership page requires a verified Streamivio account. Plan prices are KSh 299/2,990 for Plus monthly/yearly and KSh 499/4,990 for Premium monthly/yearly.
 
-Configure these server-side variables:
+The recommended configured path is Hyperswitch sandbox:
+- Set `PAYMENT_PROVIDER=hyperswitch` and `HYPERSWITCH_ENV=sandbox`.
+- Set `HYPERSWITCH_API_KEY` to a sandbox key beginning `sk_snd_`.
+- Set `HYPERSWITCH_WEBHOOK_SECRET`, Upstash Redis credentials and the public HTTPS app URL.
+- Configure the Hyperswitch webhook to `https://YOUR-DOMAIN/api/billing/webhook` and confirm signature headers match the webhook configuration.
 
-- `INTASEND_PUBLISHABLE_KEY` and `INTASEND_SECRET_KEY`.
-- `INTASEND_WEBHOOK_CHALLENGE` — configure the same challenge in IntaSend's webhook settings.
-- `NEXT_PUBLIC_APP_URL` — the public HTTPS origin of the deployed Streamivio site.
+The code intentionally refuses Hyperswitch production mode. An alternate IntaSend integration exists when `PAYMENT_PROVIDER` is not set to `hyperswitch`; it requires the IntaSend publishable/secret keys and webhook challenge. Payment methods depend on provider onboarding and account configuration. Do not accept real payments until production credentials, webhook verification, refunds, support processes and legal/compliance requirements have been reviewed.
 
-Configure IntaSend's collection-event webhook to point to `https://YOUR-DOMAIN/api/billing/webhook`. The server validates the challenge and verifies the invoice with IntaSend before activating a membership. A redirect alone never counts as proof of payment. The hosted-checkout reference is persisted even when IntaSend returns it as `id` rather than `invoice_id`, so the return page can query payment status.
-
-Payment references: [IntaSend hosted checkout documentation](https://developers.intasend.com/guides/collections/checkout/) and [Resend email API](https://resend.com/docs/api-reference/emails/send-email).
+References: [Hyperswitch documentation](https://docs.hyperswitch.io/), [IntaSend hosted checkout](https://developers.intasend.com/guides/collections/checkout/), and [Resend email API](https://resend.com/docs/api-reference/emails/send-email).
 
 ## Local Python development
 
@@ -133,28 +112,35 @@ The local API listens on `http://127.0.0.1:8001` by default. See [the Python API
 
 ## Playback and content rights
 
-Streamivio does not extract protected player URLs or proxy third-party media bytes. Playback prefers an explicit catalog HTTPS URL or the configured server-side resolver, then offers the BingeAPI, Varkai, and VidSrc embed players. Only use these embed providers for titles Streamivio is authorized to distribute.
+The playback API returns only HTTPS MP4 or HLS (.m3u8) URLs explicitly configured in the Streamivio catalogue or returned by the owner-controlled `STREAMIVIO_RESOLVER_URL`. It does not scrape, extract, proxy or embed third-party streaming providers. A configured URL is not proof of playback: media-host CORS, codecs, access controls and browser support still need testing.
 
-## Playback integrations
+Only publish media that Streamivio owns or has a written licence to distribute in each intended territory. Do not assume that a title's IMDb listing, poster, metadata, public URL, fan upload or GitHub repository grants those rights. Keep contracts, licence scope, territory, term, permitted devices and takedown contacts on file.
 
-### Authorized resolver
+## Games and third-party source projects
 
-Set `STREAMIVIO_RESOLVER_URL` to a server-side resolver that Streamivio is licensed to use. The application requests `/stream/{imdbId}` and may add `season`, `episode`, and anime `audio=sub|dub` query parameters. The resolver must return JSON with `available: true` and a valid HTTPS `stream_url`, plus an optional `format` (`mp4`, `hls`, or `external`). It must return only content Streamivio is authorized to distribute. The variable is intentionally not public and provider credentials must remain server-side.
-
-The embed fallback order is BingeAPI → Varkai → VidSrc. Varkai requires a TMDB ID for movie/TV titles (anime can also supply a provider anime ID); BingeAPI and VidSrc can use an IMDb or TMDB ID. TV playback requires a season and episode. When the embed fails to load, Streamivio advances to the next provider when the browser reports an iframe error, and the player also includes a manual next-source control because cross-origin player errors are not always observable. An embed URL being available does not confirm that its media will play; the API keeps `playback_verified` false.
-
-### VidSrc-Streamer reference project
-
-Reference: [habitual69/VidSrc-Streamer on GitHub](https://github.com/habitual69/VidSrc-Streamer). Streamivio includes a separate FastAPI + SQLite resolver in the vidsrc-streamer/ folder inspired by the service pattern. It intentionally does not copy third-party URL extraction or IPTV playlist scraping. It only resolves authorized HTTPS video_url values explicitly mapped in Streamivio's own catalog. See [the resolver setup guide](vidsrc-streamer/README.md).
+The Arcade page includes original Streamivio-built mini-games and discovery entries for external game projects. External builds are not embedded until both the source-code licence and rights to the original game's assets (art, audio, music, characters, names and other files) have been checked. An open-source engine or port does not automatically license a commercial game's assets. Do not redistribute proprietary ROMs, game data, executables or extracted assets without permission.
 
 ## Account sign-in, verification email and payment gateway
 
-Streamivio includes passwordless email sign-in and sign-up with a six-digit code, styled with the black-and-red design in the reference email. Codes are generated cryptographically, expire after 10 minutes, and are stored as HMAC hashes in Upstash Redis. Resend delivers the transactional message.
+Streamivio includes passwordless email sign-in and sign-up with a six-digit code. Codes are generated cryptographically, expire after 10 minutes, and are stored as HMAC hashes in Upstash Redis. Resend delivers the transactional message.
 
-The membership checkout uses IntaSend hosted checkout for the payment methods enabled on the merchant account, including M-Pesa and cards when available. Payment status is checked against the provider before membership is activated. The `/api/system/status` endpoint returns secret-free readiness flags.
+Production credentials must be configured and tested before these flows can operate. Payment processing remains sandbox-only when Hyperswitch is selected; do not accept real customer payments until a production integration, merchant onboarding, webhook verification, refunds, customer support and applicable legal/compliance requirements have been completed.
 
-**Production credentials must be configured before these flows can operate.** Follow [Production Setup: Sign-in Email and Payments](docs/PRODUCTION_SETUP.md) for the exact Vercel, Resend, Upstash and IntaSend settings and sandbox test procedure. Do not commit API keys or tokens.
 
-## Deployment
+## Streamivio Media Engine — standalone hybrid architecture
 
-The root `vercel.json` routes API paths to the Python service and the remaining website paths to the Next.js app. Push commits to the configured production branch and verify the Vercel deployment and `/health` endpoint before relying on production behavior.
+The `/media` page reports the standalone provider status. Streamivio does not require Jellyfin.
+
+- **StreamX metadata:** optional self-hosted metadata adapter for discovery and title details. It is disabled until upstream data terms have been reviewed.
+- **Authorised playback provider:** connect a provider that Streamivio is licensed to use, or configure direct MP4/HLS assets that Streamivio owns or is authorised to distribute.
+- **Storage:** S3-compatible object storage (for example Cloudflare R2) holds originals and HLS renditions.
+- **Vercel:** hosts the Next.js site and can call the Streamivio API; it does not run FFmpeg or deliver large video files.
+
+Server-side Vercel variables:
+- `STREAMIVIO_API_URL`: deployed Streamivio API HTTPS origin.
+- `STREAMIVIO_METADATA_SEARCH_ENABLED=false`: set true only after the API's StreamX upstream terms approval flag has also been set.
+- `STREAMIVIO_RESOLVER_URL`: optional authorised-media resolver HTTPS origin.
+
+The playback route does not use Hovod. It accepts only manually configured authorised sources. Every direct/resolver entry must carry `distribution_authorized=true`, a valid `rights_status` (`licensed`, `owned`, or `public_domain`) and a non-empty `rights_reference`.
+
+See the API repository's [standalone setup guide](https://github.com/sivanaotieno-tech/streamivio-api/blob/main/MEDIA_ENGINE_SETUP.md).

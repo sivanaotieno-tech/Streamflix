@@ -1,0 +1,2 @@
+import EmbedPlayback from "@/components/embed-playback";
+export default async function AnimeEmbed({params,searchParams}:{params:Promise<{id:string;episode:string}>;searchParams:Promise<{audio?:string}>}){const {id,episode}=await params;const {audio}=await searchParams;if(!/^\d+$/.test(episode))return <main className="grid min-h-screen place-items-center bg-black text-white">Invalid episode.</main>;return <EmbedPlayback id={id} kind="anime" episode={Number(episode)} audio={audio==="dub"?"dub":"sub"}/>;}

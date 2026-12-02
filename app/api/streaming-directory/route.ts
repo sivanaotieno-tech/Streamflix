@@ -1,0 +1,2 @@
+import { NextResponse } from "next/server";
+export async function GET(){return NextResponse.json({players:{movie:"/embed/movie/:id",tv:"/embed/tv/:id/:season/:episode",anime:"/embed/anime/:id/:episode?audio=sub|dub"},sdk:{status:"not-integrated",note:"External SDKs require review and configuration."},apis:{sources:"/api/embed/sources?type=movie|tv|anime&id=:id",iptv:"/api/iptv/stream?id=:channelId",audiobook:"/api/audiobook/resolve?id=:bookId"},manga:{reader:"/manga"},status:"Endpoints are scaffolds; source integrations require authorized provider configuration."});}

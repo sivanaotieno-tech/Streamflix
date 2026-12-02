@@ -1,0 +1,2 @@
+import { NextRequest, NextResponse } from "next/server";
+export async function GET(req:NextRequest){const id=req.nextUrl.searchParams.get("id");if(!id)return NextResponse.json({error:"Book id required."},{status:400});return NextResponse.json({id,chapters:[],message:"Audiobook provider not configured."},{status:503});}

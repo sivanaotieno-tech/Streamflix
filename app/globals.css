@@ -3,32 +3,278 @@
 :root{color-scheme:dark;--sv-bg:#070d17;--sv-panel:#0d1726;--sv-blue:#35a8f5;--sv-muted:#8293a8}
 *{box-sizing:border-box}
 html,body{background:var(--sv-bg);scroll-behavior:smooth}
-body{margin:0;color:#f5f8fc;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;color:#f5f8fc;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,a,input,select{-webkit-tap-highlight-color:transparent}
 button{cursor:pointer}
 .scrollbar-hide::-webkit-scrollbar{display:none}
 .scrollbar-hide{scrollbar-width:none}
-.site-sidebar{background:linear-gradient(180deg,#1e293b 0%,#111b2b 100%);border-color:rgba(255,255,255,.1);box-shadow:12px 0 42px rgba(0,0,0,.25)}
-.site-topbar{background:linear-gradient(180deg,rgba(5,8,13,.94),rgba(5,8,13,.72));backdrop-filter:blur(18px);border-bottom:1px solid rgba(255,255,255,.09)}
+.site-sidebar{background:linear-gradient(180deg,#080f1b 0%,#0a1422 100%);border-color:rgba(148,174,204,.12);box-shadow:12px 0 42px rgba(0,0,0,.25)}
+.site-topbar{background:linear-gradient(180deg,rgba(7,13,23,.97),rgba(7,13,23,.78));backdrop-filter:blur(20px);border-bottom:1px solid rgba(148,174,204,.08)}
 .sidebar-link{color:#71839a}
 .sidebar-link:hover{background:rgba(73,159,225,.12);color:#eaf6ff}
-.sidebar-link.active{background:linear-gradient(145deg,#334155,#26364d);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 5px 18px rgba(0,0,0,.2)}
-.mobile-bottom-nav{background:rgba(15,23,42,.96);backdrop-filter:blur(18px);border-color:rgba(255,255,255,.14)}
-.hero-shell{height:clamp(560px,78vh,780px);isolation:isolate;background:#05080d;box-shadow:0 28px 70px rgba(0,0,0,.42)}
+.sidebar-link.active{background:linear-gradient(145deg,#1b4a70,#12304c);color:#8ed4ff;box-shadow:inset 0 0 0 1px rgba(91,183,246,.25),0 5px 18px rgba(0,0,0,.2)}
+.mobile-bottom-nav{background:rgba(7,13,23,.97);backdrop-filter:blur(20px);border-color:rgba(148,174,204,.14)}
+.hero-shell{height:clamp(520px,65vw,740px);isolation:isolate;background:#0a1726;box-shadow:0 28px 70px rgba(0,0,0,.42);border-bottom:1px solid rgba(96,165,250,.08)}
 .hero-art{z-index:0;background-color:#10253a}
-.hero-art img{object-position:center 38%}
-.hero-art::before{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(0,0,0,.94) 0%,rgba(7,13,17,.75) 34%,rgba(0,0,0,.08) 78%),linear-gradient(0deg,#070d17 0%,rgba(7,13,23,.12) 42%,rgba(7,13,23,.08) 100%);content:""}
-.hero-shade{z-index:1;background:linear-gradient(0deg,rgba(0,0,0,.3),transparent 48%)}
+.hero-art img{object-position:center 38%;transform:scale(1.015);animation:heroSlowZoom 24s ease-in-out infinite alternate}
+@keyframes heroSlowZoom{from{transform:scale(1.015)}to{transform:scale(1.07)}}
+.hero-art::before{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(5,13,24,.97) 0%,rgba(5,13,24,.78) 30%,rgba(5,13,24,.18) 73%,rgba(5,13,24,.08) 100%),linear-gradient(0deg,#070d17 0%,rgba(7,13,23,.12) 40%,rgba(7,13,23,.08) 100%);content:""}
+.hero-shade{z-index:1;background:linear-gradient(0deg,rgba(0,0,0,.22),transparent 42%)}
 .hero-content{min-height:100%}
-.catalog-card{transition:transform .18s ease,filter .18s ease}
-.catalog-card:hover{z-index:2;transform:translateY(-4px);filter:brightness(1.1)}
-.catalog-card .relative{border:1px solid rgba(255,255,255,.2);border-radius:1rem;box-shadow:0 12px 24px rgba(0,0,0,.28)}
-.catalog-card:focus-visible{outline:2px solid var(--sv-blue);outline-offset:3px}
-.hero-shell{border-radius:0 0 1.25rem 1.25rem}
+.catalog-card{transition:transform .22s ease,filter .22s ease}
+.catalog-card:hover{z-index:2;transform:translateY(-5px);filter:brightness(1.12)}
+.catalog-card .relative{border:1px solid rgba(148,174,204,.14);box-shadow:0 9px 25px rgba(0,0,0,.25);background:linear-gradient(135deg,#14243a,#080d16)}
+.catalog-card img{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.catalog-card:hover img{transform:scale(1.06)}
 .poster-play{pointer-events:none}
 .card{transition:transform .2s ease,box-shadow .2s ease}
 .card:hover{transform:scale(1.035);box-shadow:0 12px 40px rgba(0,0,0,.6)}
 input:focus,select:focus{outline-color:var(--sv-blue)}
-@media(max-width:1023px){.hero-shell{margin-top:4rem;height:clamp(520px,76vh,700px)}}
-@media(max-width:640px){.hero-shell{height:560px}.hero-art img{object-position:58% center}.hero-art::before{background:linear-gradient(90deg,rgba(5,13,24,.82),rgba(5,13,24,.12)),linear-gradient(0deg,#070d17 0%,rgba(0,0,0,.5) 38%,transparent 78%)}.catalog-card .relative{border-radius:1.1rem}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+main{background:radial-gradient(ellipse at 50% 0%,rgba(22,69,110,.12),transparent 45%),var(--sv-bg)}
+section h2{letter-spacing:-.025em}
+@media(max-width:1023px){.hero-shell{margin-top:4rem;height:clamp(480px,76vh,650px)}}
+@media(max-width:640px){.hero-shell{height:500px}.hero-art img{object-position:58% center}.hero-art::before{background:linear-gradient(90deg,rgba(5,13,24,.82),rgba(5,13,24,.12)),linear-gradient(0deg,#070d17 0%,rgba(0,0,0,.5) 32%,transparent 78%)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+
+/* Device-tuned Streamivio layouts: touch, tablet, desktop and television viewing. */
+@media(max-width:480px){
+  body{font-size:15px}
+  .catalog-card{min-width:0}
+  .catalog-card:hover{transform:none;filter:none}
+  button,a{min-height:42px}
+  input,select{font-size:16px!important}
+  .hero-shell{height:min(74svh,560px);min-height:420px}
+}
+@media(min-width:481px) and (max-width:1023px){
+  .hero-shell{height:min(72svh,680px)}
+  .catalog-card:hover{transform:none}
+}
+@media(min-width:1280px){
+  main .mx-auto{max-width:1440px}
+}
+@media(min-width:1600px){
+  body{font-size:18px}
+  .hero-shell{height:min(72svh,900px)}
+  .catalog-card{font-size:1.08rem}
+  button,a{min-height:44px}
+}
+@media(hover:none){.catalog-card:hover,.card:hover{transform:none;filter:none;box-shadow:none}}
+
+/* Streamivio cinematic purple rebrand inspired by the approved mockup. */
+:root{color-scheme:dark;--sv-bg:#050507;--sv-panel:#111019;--sv-blue:#a855f7;--sv-muted:#aaa3b7}
+.site-sidebar{background:linear-gradient(180deg,#08070c 0%,#100b19 100%);border-color:rgba(192,132,252,.12)}
+.site-topbar{background:linear-gradient(180deg,rgba(5,5,8,.97),rgba(5,5,8,.78));border-bottom-color:rgba(192,132,252,.1)}
+.sidebar-link:hover{background:rgba(168,85,247,.14);color:#f5eaff}
+.sidebar-link.active{background:linear-gradient(145deg,#7027b8,#3c185f);color:#ead4ff;box-shadow:inset 0 0 0 1px rgba(192,132,252,.25),0 5px 18px rgba(0,0,0,.2)}
+.mobile-bottom-nav{background:rgba(5,5,8,.97);border-color:rgba(192,132,252,.14)}
+.hero-shell{background:#09060e;border-bottom-color:rgba(192,132,252,.12)}
+.hero-art{background-color:#130a20}
+.hero-art::before{background:linear-gradient(90deg,rgba(5,5,8,.97) 0%,rgba(5,5,8,.78) 30%,rgba(5,5,8,.18) 73%,rgba(5,5,8,.08) 100%),linear-gradient(0deg,#050507 0%,rgba(5,5,8,.12) 40%,rgba(5,5,8,.08) 100%)}
+.catalog-card .relative{border-color:rgba(192,132,252,.14);background:linear-gradient(135deg,#20132e,#08070c)}
+input:focus,select:focus{outline-color:#c084fc}
+main{background:radial-gradient(ellipse at 50% 0%,rgba(126,34,206,.12),transparent 45%),var(--sv-bg)}
+
+
+/* Mockup-aligned finishing pass: unify the accent palette and player/catalog surfaces. */
+:root{--sv-accent:#a855f7;--sv-accent-bright:#c084fc;--sv-bg:#050507;--sv-panel:#111019}
+main{background:radial-gradient(ellipse at 50% -8%,rgba(168,85,247,.16),transparent 42%),#050507!important}
+.hero-art::before{background:linear-gradient(90deg,rgba(5,5,8,.96) 0%,rgba(5,5,8,.75) 35%,rgba(5,5,8,.2) 78%),linear-gradient(0deg,#050507 0%,transparent 55%)!important}
+.catalog-card .relative{border-color:rgba(192,132,252,.22)!important;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.catalog-card:hover .relative{box-shadow:0 0 0 1px rgba(192,132,252,.45),0 18px 40px rgba(80,20,130,.2)}
+.site-sidebar,.site-topbar,.mobile-bottom-nav{border-color:rgba(192,132,252,.16)!important}
+button[class*="bg-sky-500"],a[class*="bg-sky-500"]{background:#a855f7!important;color:#fff!important}
+button[class*="bg-sky-500"]:hover,a[class*="bg-sky-500"]:hover{background:#9333ea!important}
+button[class*="bg-red-600"],button[class*="bg-red-700"],button[class*="bg-[#e50914]"]{background:#7e22ce!important}
+button[class*="bg-red-600"]:hover,button[class*="bg-red-700"]:hover{background:#9333ea!important}
+[class*="text-sky-300"],[class*="text-sky-400"],[class*="text-red-300"],[class*="text-red-400"]{color:#d8b4fe!important}
+[class*="border-red-500"],[class*="border-red-300"]{border-color:rgba(192,132,252,.35)!important}
+input:focus,select:focus{outline-color:#c084fc!important}
+@media(prefers-reduced-motion:reduce){.catalog-card,.catalog-card img,.hero-art img{transition:none!important;animation:none!important}}
+
+/* Complete cinematic Netflix-inspired Streamivio polish aligned with the approved Figma direction. */
+.site-topbar{height:76px!important;padding-left:clamp(18px,4vw,72px)!important;padding-right:clamp(18px,4vw,72px)!important;gap:clamp(16px,2vw,30px)!important;background:linear-gradient(180deg,rgba(0,0,0,.96),rgba(0,0,0,.78))!important}
+.site-topbar nav{gap:2px!important}.site-topbar nav button,.site-topbar nav a{letter-spacing:.01em;transition:background .2s,color .2s}
+.hero-shell{margin-top:0!important;height:clamp(560px,76vh,860px)!important;border:0!important;border-radius:0!important;box-shadow:none!important}.hero-content{padding-left:clamp(24px,6vw,100px)!important;padding-bottom:clamp(48px,8vh,96px)!important}.hero-content h1{text-wrap:balance;max-width:680px!important;line-height:.98!important;letter-spacing:-.045em!important}.hero-content p{font-size:clamp(14px,1vw,18px)!important;line-height:1.65!important}.hero-content button{min-height:46px!important;padding:12px 22px!important;font-size:14px!important;border-radius:8px!important}.hero-shell aside{right:clamp(18px,5vw,80px)!important;top:clamp(20px,5vh,65px)!important;max-width:340px!important}
+main>div.relative.z-10{padding-top:24px!important}main section.mb-8,main section.mb-7{margin-bottom:36px!important}main section h2{font-size:clamp(16px,1.4vw,22px)!important;font-weight:750!important}.catalog-card{min-width:clamp(132px,14vw,220px)!important;max-width:260px;flex-shrink:0}.catalog-card .relative{border-radius:9px!important;overflow:hidden!important}.catalog-card:hover{transform:scale(1.045)!important;filter:brightness(1.08)!important}.catalog-card .relative>span:last-child{font-size:13px!important}.scrollbar-hide{scroll-padding-left:clamp(16px,4vw,72px)}.scrollbar-hide.flex{padding-left:clamp(16px,4vw,72px)!important;padding-right:clamp(16px,4vw,72px)!important;gap:14px!important}.site-topbar input{border-radius:8px!important;background:rgba(255,255,255,.08)!important}.mobile-bottom-nav{height:70px!important;justify-content:space-around!important}
+@media(max-width:1023px){.site-topbar{height:64px!important;padding:0 14px!important}.hero-shell{height:min(78svh,680px)!important;min-height:470px!important}.hero-shell aside{width:min(48vw,310px)!important;right:16px!important;top:16px!important}.hero-content{padding:30px 22px 45px!important}.hero-content h1{font-size:clamp(34px,7vw,60px)!important}.catalog-card{min-width:clamp(140px,26vw,190px)!important}}
+@media(max-width:640px){.hero-shell{height:68svh!important;min-height:460px!important}.hero-shell aside{width:min(86vw,300px)!important;top:12px!important;right:12px!important;padding:12px!important}.hero-content{padding:30px 18px 36px!important}.hero-content h1{font-size:38px!important}.hero-content p{max-width:90vw!important;font-size:13px!important}.hero-content button{min-height:42px!important;padding:10px 16px!important}.catalog-card{min-width:145px!important}.scrollbar-hide.flex{gap:10px!important;padding-left:16px!important;padding-right:16px!important}.mobile-bottom-nav{height:66px!important}}
+@media(hover:none){.catalog-card:hover{transform:none!important}}
+
+
+/* Streamivio full-site cinematic refinement */
+:root{--sv-bg:#07060a;--sv-panel:#14111b;--sv-accent:#a855f7;--sv-accent-bright:#d8b4fe;--sv-muted:#a59bb5}
+body{background:#07060a;color:#f7f4fb}
+main{background:radial-gradient(ellipse at 50% -10%,rgba(126,34,206,.14),transparent 44%),#07060a}
+article,section[class*="rounded"],div[class*="rounded-2xl"][class*="border"]{border-color:rgba(192,132,252,.13)}
+input,select,textarea{background-color:rgba(255,255,255,.045);color:#f7f4fb;border-color:rgba(255,255,255,.12)}
+input::placeholder,textarea::placeholder{color:#80778d}
+a,button{transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #c084fc;outline-offset:3px}
+.site-topbar{box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.hero-shell{border-radius:0 0 28px 28px;overflow:hidden}
+.catalog-card{scroll-snap-align:start}
+.scrollbar-hide{scroll-snap-type:x proximity}
+@media(max-width:640px){.hero-shell{border-radius:0 0 18px 18px}}
+
+
+/* Figma community streaming-app layout adaptation for Streamivio */
+.figma-side-rail{display:none}
+@media(min-width:1024px){
+  .figma-side-rail{position:fixed;z-index:45;right:0;left:auto;top:0;bottom:0;width:80px;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 12px;background:linear-gradient(180deg,#101827 0%,#0b1220 100%);border-left:1px solid rgba(148,163,184,.14);box-shadow:-12px 0 36px rgba(0,0,0,.22)}
+  .figma-side-rail button,.figma-side-rail a{width:48px;height:48px;min-height:48px;display:flex;align-items:center;justify-content:center;border:0;border-radius:999px;color:#aab6c8;background:transparent;transition:background .18s,color .18s,transform .18s}
+  .figma-side-rail button:hover,.figma-side-rail a:hover{background:rgba(148,163,184,.14);color:#fff;transform:translateY(-1px)}
+  .figma-side-rail button:first-child{background:#334155;color:#fff}
+  .figma-side-rail svg{width:21px;height:21px;stroke-width:1.8}
+  .figma-side-rail .figma-side-spacer{flex:1}
+  .figma-side-rail .figma-side-avatar{overflow:hidden;background:#312e81;color:white}
+  .figma-side-rail .figma-side-avatar img{width:100%;height:100%;object-fit:cover}
+  .site-topbar{right:80px!important;padding-left:clamp(24px,3vw,52px)!important;padding-right:clamp(24px,3vw,52px)!important}
+  main>.h-\\[68px\\]{margin-right:80px}
+  main>.hero-shell{margin-right:80px!important}
+  main>.relative.z-10{margin-right:80px!important}
+  main>section.relative{margin-right:104px!important}
+  main>.hero-shell .hero-content{padding-left:clamp(32px,4vw,72px)!important;max-width:660px!important}
+  main>.hero-shell .hero-content h1{font-family:Georgia,'Times New Roman',serif!important;font-size:clamp(48px,5vw,68px)!important;letter-spacing:-.035em!important}
+  main>.hero-shell .hero-content p{font-size:16px!important;line-height:1.65!important}
+  main>.hero-shell .hero-content .text-sky-300{color:#c4b5fd!important}
+}
+@media(max-width:1023px){.figma-side-rail{display:none}}
+
+
+/* slothUI Streaming layout integration — Streamivio branding and live catalogue remain intact. */
+@media (min-width: 1024px) {
+  .figma-side-rail {
+    left: 0 !important;
+    right: auto !important;
+    width: 80px !important;
+    background: linear-gradient(180deg, #0b1422 0%, #080d17 100%) !important;
+    border-right: 1px solid rgba(148, 163, 184, .14) !important;
+    border-left: 0 !important;
+    box-shadow: 12px 0 36px rgba(0, 0, 0, .24) !important;
+  }
+  .site-topbar {
+    left: 80px !important;
+    right: 0 !important;
+    padding-left: clamp(24px, 3vw, 52px) !important;
+    padding-right: clamp(24px, 3vw, 52px) !important;
+  }
+  main > .h-\\[68px\\] { margin-left: 80px !important; }
+  main > .hero-shell,
+  main > .relative.z-10,
+  main > section.relative {
+    margin-left: 80px !important;
+    margin-right: 0 !important;
+  }
+  main > .hero-shell {
+    height: clamp(560px, 68vw, 760px) !important;
+    border-radius: 0 0 24px 24px !important;
+  }
+  main > .hero-shell .hero-content {
+    justify-content: center !important;
+    max-width: 700px !important;
+    padding: 40px clamp(32px, 4vw, 72px) 70px !important;
+  }
+  main > .hero-shell .hero-content h1 {
+    max-width: 620px !important;
+    font-size: clamp(48px, 5vw, 76px) !important;
+    line-height: .98 !important;
+    letter-spacing: -.045em !important;
+    text-wrap: balance;
+  }
+  main > .hero-shell .hero-content p {
+    max-width: 470px !important;
+    font-size: 15px !important;
+    line-height: 1.7 !important;
+  }
+  main > .relative.z-10 > section,
+  main > .relative.z-10 > div > section {
+    padding-left: clamp(28px, 3vw, 56px) !important;
+    padding-right: clamp(28px, 3vw, 56px) !important;
+  }
+  .figma-side-rail button:first-child {
+    background: linear-gradient(145deg, #334155, #1e293b) !important;
+    color: #fff !important;
+  }
+}
+@media (max-width: 1023px) {
+  main > .hero-shell { margin-top: 0 !important; }
+}
+@media (max-width: 640px) {
+  main > .hero-shell .hero-content {
+    justify-content: flex-end !important;
+    padding: 30px 20px 44px !important;
+  }
+  main > .hero-shell .hero-content h1 {
+    font-size: clamp(34px, 10vw, 46px) !important;
+  }
+}
+
+
+/* Cinematic title details inspired by the supplied SlothUI source UI. */
+.streamivio-title-dialog {
+  position: relative;
+  isolation: isolate;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.22) transparent;
+}
+.title-dialog-art {
+  position: relative;
+  height: clamp(190px, 30vh, 310px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 70% 20%, rgba(99,102,241,.3), transparent 55%), #101827;
+}
+.title-dialog-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+  opacity: .82;
+}
+.title-dialog-art-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #0b0d12 0%, rgba(11,13,18,.12) 65%, rgba(0,0,0,.18) 100%),
+              linear-gradient(90deg, rgba(0,0,0,.38), transparent 80%);
+}
+.title-dialog-content {
+  position: relative;
+  padding: 4px clamp(20px, 4vw, 44px) 30px;
+}
+.streamivio-title-dialog h2 {
+  font-size: clamp(26px, 4vw, 42px);
+  line-height: 1.05;
+  letter-spacing: -.035em;
+}
+.streamivio-title-dialog .text-purple-300 { color: #c4b5fd; }
+.streamivio-title-dialog .bg-\\[\\#e50914\\] { background: #6d4aff; }
+@media (max-width: 640px) {
+  .title-dialog-art { height: 180px; }
+  .title-dialog-content { padding: 0 18px 24px; }
+  .streamivio-title-dialog { border-radius: 16px; }
+}
+
+.streamivio-player-shell {
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(99,102,241,.16), transparent 55%),
+    #020308;
+}
+.streamivio-player-topbar {
+  background: rgba(8, 11, 18, .94) !important;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 12px 40px rgba(0,0,0,.28);
+}
+.streamivio-player-topbar > div:first-child {
+  letter-spacing: -.01em;
+}
+.streamivio-player-topbar button {
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 999px;
+}
+.streamivio-player-shell iframe,
+.streamivio-player-shell video {
+  background: #000;
+}
+@media (max-width: 640px) {
+  .streamivio-player-topbar { height: 58px !important; padding-left: 12px !important; padding-right: 12px !important; }
+  .streamivio-player-topbar button { padding: 8px 10px !important; font-size: 11px !important; }
+}
