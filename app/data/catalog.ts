@@ -54,7 +54,7 @@ const handCuratedCatalog: CatalogTitle[] = [
  ];
 
 
-const catalogKey = (item: CatalogTitle) => `${item.title.trim().toLowerCase()}::${item.year}`;
+const catalogKey = (item: CatalogTitle) => `${item.type}::${item.title.trim().toLowerCase()}::${item.year}`;
 
 const POSTER_IMDB_IDS: Record<string, string> = {
   "the matrix":"tt0133093","inception":"tt1375666","interstellar":"tt0816692",

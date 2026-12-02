@@ -550,13 +550,21 @@ export default function Home(){
     :Array.isArray(detailTitle?.cast)
       ?detailTitle.cast.filter((name:unknown):name is string=>typeof name==="string").map((name:string)=>({name,imageUrl:null}))
       :[];
+  const topMovieKeys=new Set<string>();
+  const topMovies=(rows["Movies to Explore"]||[]).filter(item=>{
+    const title=String(item.title||item.name||"").normalize("NFKD").replace(/[^a-z0-9]/gi,"").toLowerCase();
+    const key=[title,String(item.year||"").slice(0,4)].join("::");
+    if(!title||topMovieKeys.has(key))return false;
+    topMovieKeys.add(key);
+    return true;
+  }).slice(0,8);
 
   return <main className={"min-h-screen pb-24 lg:pb-12 transition-colors "+(nightMode?"bg-[#020304] text-zinc-100":"bg-black text-white")}>
     {!welcomeDismissed&&<OpeningScreen onEnter={()=>{setBrowse("Home");setQ("");setSelected(null);setWelcomeDismissed(true);}} />}
     <header className="site-topbar fixed left-0 right-0 top-0 z-40 flex h-[68px] items-center gap-4 border-b border-white/10 bg-black/90 px-4 backdrop-blur-xl md:px-6">
       <button onClick={()=>{setBrowse("Home");setQ("");}} aria-label="Streamivio home" className="flex shrink-0 items-center"><StreamivioLogo className="text-[19px]"/></button>
-      <nav className="hidden items-center gap-1 xl:flex">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition ${browse===label?"bg-purple-800 text-white":"text-zinc-300 hover:bg-white/10"}`}><Icon className="h-4 w-4"/>{label}</button>)}
-      <a href="/manga" className="flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10"><BookOpen className="h-4 w-4"/>Manga</a><a href="/download" className="flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10">↓ Download</a><button onClick={()=>setBrowse("My List")} className="rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10">My List</button></nav>
+      <nav className="site-primary-nav hidden min-w-0 flex-1 items-center justify-evenly gap-2 xl:flex" aria-label="Primary navigation">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-3 text-sm font-semibold transition 2xl:px-4 ${browse===label?"bg-sky-600 text-white":"text-zinc-300 hover:bg-white/10"}`}><Icon className="h-4 w-4"/>{label}</button>)}
+      <a href="/manga" className="flex shrink-0 items-center gap-2 rounded-full px-3 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 2xl:px-4"><BookOpen className="h-4 w-4"/>Manga</a></nav>
       <div className="ml-auto flex min-w-0 items-center gap-2"><form onSubmit={submitSearch} role="search" className="relative flex items-center"><Search className="pointer-events-none absolute left-3 h-4 w-4 text-zinc-400"/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")setQ("");}} placeholder="Search movies, shows, anime..." aria-label="Search titles" autoComplete="off" maxLength={100} className="w-36 rounded-full border border-white/10 bg-white/[0.06] py-2 pl-9 pr-8 text-xs outline-none focus:border-purple-400 sm:w-48 lg:w-64"/>{q&&<button type="button" onClick={()=>setQ("")} aria-label="Clear search" className="absolute right-3 text-zinc-400"><X className="h-3.5 w-3.5"/></button>}</form>
       <button type="button" onClick={()=>setFocusMode(v=>!v)} title="Focus mode" className="hidden rounded-full px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 lg:block">{focusMode?"Focus on":"Focus"}</button><a href="/subscribe" className="hidden rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-600 sm:block">Subscribe</a>{authUser?<button onClick={()=>void signOut()} title="Sign out" className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-700 text-sm">{authUser.photoURL?<img src={authUser.photoURL} alt="Profile" className="h-full w-full rounded-full object-cover"/>:"S"}</button>:<a href="/sign-in" className="whitespace-nowrap rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-purple-600">Sign in</a>}</div>
     </header>
@@ -573,6 +581,16 @@ export default function Home(){
       {authUser?<button type="button" onClick={()=>void signOut()} aria-label="Sign out" title="Sign out" className="figma-side-avatar">{authUser.photoURL?<img src={authUser.photoURL} alt=""/>:<UserRound/>}</button>:<a href="/sign-in" aria-label="Sign in" title="Sign in"><UserRound/></a>}
     </aside>
     <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/10 bg-black/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 xl:hidden">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex flex-col items-center gap-1 py-1 text-[10px] ${browse===label?"text-purple-300":"text-zinc-500"}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}<a href="/manga" className="flex flex-col items-center gap-1 py-1 text-[10px] text-zinc-500"><BookOpen className="h-5 w-5"/><span>Manga</span></a></nav>
+    {!q.trim()&&browse==="Home"&&!focusMode&&topMovies.length>0&&<section className="top-movie-banner mx-auto flex max-w-[1700px] items-center gap-4 overflow-hidden px-4 py-3 md:px-12" aria-label="Featured movies">
+      <div className="hidden shrink-0 pr-2 sm:block"><p className="text-[10px] font-bold uppercase tracking-[.24em] text-sky-300">On Streamivio</p><h2 className="mt-1 text-sm font-bold text-white">Top movies</h2></div>
+      <div className="scrollbar-hide flex min-w-0 flex-1 gap-2 overflow-x-auto">
+        {topMovies.map((item,index)=><button key={String(item.imdbId||item.id||index)} type="button" onClick={()=>setSelected(item)} title={String(item.title||item.name||"")} className="top-movie-tile group relative h-[76px] w-[116px] shrink-0 overflow-hidden rounded-lg border border-sky-300/20 bg-[#0d1726] text-left sm:h-[82px] sm:w-[132px]">
+          <CatalogPoster item={item} className="absolute inset-0" imageClassName="h-full w-full object-cover transition duration-300 group-hover:scale-105"/>
+          <span className="absolute inset-0 bg-gradient-to-t from-[#050b14]/95 via-[#050b14]/15 to-transparent"/>
+          <span className="absolute inset-x-2 bottom-1.5 truncate text-[10px] font-bold text-white drop-shadow">{item.title||item.name}</span>
+        </button>)}
+      </div>
+    </section>}
     {q.trim()&&<section className="relative mx-4 mt-16 min-h-[55vh] rounded-xl bg-[#181818] p-5 sm:mx-6 md:mx-9 md:p-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>

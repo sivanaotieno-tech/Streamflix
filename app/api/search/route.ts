@@ -101,6 +101,24 @@ function textList(value:unknown):string[]{
   return [];
 }
 
+function dedupeMediaResults(items:SearchRecord[]){
+  const seen=new Set<string>();
+  return items.filter(item=>{
+    const imdbId=String(item.imdb_id||item.imdbId||item.imdbID||"").trim().toLowerCase();
+    const title=compact(item.title||item.name);
+    if(!title&&!imdbId)return true;
+    const type=String(item.type||item.media_type||"").trim().toLowerCase();
+    const normalizedType=["tvshow","tv show","tvseries","series"].includes(type)?"tv":type;
+    const year=String(item.year||item.releaseYear||"").match(/\d{4}/)?.[0]||"";
+    const keys:string[]=[];
+    if(imdbId)keys.push("imdb:"+imdbId);
+    if(title)keys.push("title:"+[normalizedType,title,year].join(":"));
+    if(keys.some(key=>seen.has(key)))return false;
+    keys.forEach(key=>seen.add(key));
+    return true;
+  });
+}
+
 function countryMatches(item:SearchRecord,query:string){
   const wanted=compact(query);
   const usAliases=["us","usa","unitedstates","unitedstatesofamerica"];
@@ -185,17 +203,13 @@ export async function GET(request:NextRequest){
       }
     }));
     for(const batch of requests)remoteRows.push(...batch);
-    const seen=new Set<string>();
-    const uniqueRemote=remoteRows.filter(item=>{
-      const key=String(item.imdb_id||[compact(item.title),item.year].join(":"));
-      if(seen.has(key))return false;
-      seen.add(key);return true;
-    });
-    if(uniqueRemote.length){
-      mediaResults=[...uniqueRemote,...mediaResults];
+    if(remoteRows.length){
+      mediaResults=[...remoteRows,...mediaResults];
       sources.push("StreamX Metadata");
     }
   }
+
+  mediaResults=dedupeMediaResults(mediaResults);
 
   let gameResults:SearchRecord[]=[];
   if(scope==="all"||scope==="games"){

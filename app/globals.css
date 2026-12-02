@@ -278,3 +278,108 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .streamivio-player-topbar { height: 58px !important; padding-left: 12px !important; padding-right: 12px !important; }
   .streamivio-player-topbar button { padding: 8px 10px !important; font-size: 11px !important; }
 }
+
+/* Original Streamivio blue palette and roomier primary navigation. */
+:root {
+  --sv-bg: #070d17;
+  --sv-panel: #0d1726;
+  --sv-blue: #35a8f5;
+  --sv-accent: #35a8f5;
+  --sv-accent-bright: #8ed4ff;
+  --sv-muted: #8293a8;
+}
+
+body {
+  background: #070d17;
+  color: #f5f8fc;
+}
+
+main {
+  background: radial-gradient(ellipse at 50% -8%, rgba(53, 168, 245, .13), transparent 44%), #070d17 !important;
+}
+
+.hero-shell {
+  min-height: 620px;
+  height: clamp(620px, 82svh, 920px) !important;
+  background: #0a1726;
+}
+
+.hero-art::before {
+  background: linear-gradient(90deg, rgba(5, 13, 24, .96) 0%, rgba(5, 13, 24, .74) 35%, rgba(5, 13, 24, .16) 78%), linear-gradient(0deg, #070d17 0%, transparent 55%) !important;
+}
+
+.site-primary-nav {
+  justify-content: space-evenly !important;
+  gap: clamp(10px, 1.4vw, 22px) !important;
+}
+
+.site-primary-nav button,
+.site-primary-nav a {
+  min-height: 46px;
+  padding-left: clamp(12px, 1.2vw, 20px) !important;
+  padding-right: clamp(12px, 1.2vw, 20px) !important;
+  white-space: nowrap;
+}
+
+.site-topbar,
+.mobile-bottom-nav {
+  border-color: rgba(53, 168, 245, .2) !important;
+}
+
+.catalog-card .relative {
+  border-color: rgba(53, 168, 245, .2) !important;
+}
+
+[class~="bg-purple-700"],
+[class~="bg-purple-800"],
+[class~="bg-purple-600"] {
+  background-color: #168bd2 !important;
+  color: #fff !important;
+}
+
+[class~="hover:bg-purple-600"]:hover,
+[class~="hover:bg-purple-700"]:hover {
+  background-color: #0876bb !important;
+}
+
+[class~="text-purple-300"],
+[class~="text-purple-400"],
+[class~="text-purple-200"] {
+  color: #8ed4ff !important;
+}
+
+[class~="border-purple-500"],
+[class~="border-purple-400"] {
+  border-color: rgba(53, 168, 245, .42) !important;
+}
+
+input:focus,
+select:focus,
+button:focus-visible,
+a:focus-visible {
+  outline-color: #35a8f5 !important;
+}
+
+.figma-side-rail {
+  background: linear-gradient(180deg, #0b1726 0%, #080f1b 100%) !important;
+  border-color: rgba(53, 168, 245, .16) !important;
+}
+
+.figma-side-rail button:first-child {
+  background: linear-gradient(145deg, #17659a, #123b5c) !important;
+  color: #fff !important;
+}
+
+@media (max-width: 1023px) {
+  .hero-shell {
+    min-height: 540px;
+    height: min(82svh, 760px) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-shell {
+    min-height: 520px;
+    height: min(82svh, 700px) !important;
+  }
+}

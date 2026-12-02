@@ -30,7 +30,8 @@ export function OpeningScreen({ onEnter }: { onEnter: () => void }) {
           }}
           disabled={entered}
           aria-busy={entered}
-          className="group mt-10 inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-[#35a8f5] px-8 py-4 text-sm font-black tracking-wide text-[#04111d] shadow-[0_12px_40px_rgba(53,168,245,.24)] transition duration-200 hover:-translate-y-1 hover:bg-[#228ed7] hover:shadow-[0_16px_50px_rgba(53,168,245,.34)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#35a8f5] disabled:cursor-wait"
+          className="opening-enter group mt-10 inline-flex min-h-14 items-center justify-center gap-3 rounded-full px-8 py-4 text-sm font-black tracking-wide text-[#04111d] shadow-[0_12px_40px_rgba(53,168,245,.24)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_50px_rgba(53,168,245,.34)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 disabled:cursor-wait"
+          style={{ backgroundColor: "#35a8f5" }}
         >
           Enter Streamivio
           <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
@@ -48,6 +49,8 @@ export function OpeningScreen({ onEnter }: { onEnter: () => void }) {
         .opening-glow-one { top:-48%; left:-24%; background:rgba(21,112,180,.22); }
         .opening-glow-two { right:-28%; bottom:-58%; background:rgba(17,70,130,.3); }
         .opening-mark { animation: opening-float 4s ease-in-out infinite; }
+        .opening-enter:hover { background-color: #228ed7 !important; }
+        .opening-enter:focus-visible { outline-color: #35a8f5; }
         @keyframes opening-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-9px); } }
         @media (prefers-reduced-motion: reduce) { .opening-mark { animation:none; } }
       `}</style>
