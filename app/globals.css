@@ -129,7 +129,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .figma-side-rail .figma-side-avatar{overflow:hidden;background:#312e81;color:white}
   .figma-side-rail .figma-side-avatar img{width:100%;height:100%;object-fit:cover}
   .site-topbar{right:80px!important;padding-left:clamp(24px,3vw,52px)!important;padding-right:clamp(24px,3vw,52px)!important}
-  main>.h-\\[68px\\]{margin-right:80px}
+  main > [class~="h-[68px]"] { margin-right: 80px; }
   main>.hero-shell{margin-right:80px!important}
   main>.relative.z-10{margin-right:80px!important}
   main>section.relative{margin-right:104px!important}
@@ -158,7 +158,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     padding-left: clamp(24px, 3vw, 52px) !important;
     padding-right: clamp(24px, 3vw, 52px) !important;
   }
-  main > .h-\\[68px\\] { margin-left: 80px !important; }
+  main > [class~="h-[68px]"] { margin-left: 80px !important; }
   main > .hero-shell,
   main > .relative.z-10,
   main > section.relative {
@@ -246,7 +246,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   letter-spacing: -.035em;
 }
 .streamivio-title-dialog .text-purple-300 { color: #c4b5fd; }
-.streamivio-title-dialog .bg-\\[\\#e50914\\] { background: #6d4aff; }
+.streamivio-title-dialog [class~="bg-[#e50914]"] { background: #6d4aff; }
 @media (max-width: 640px) {
   .title-dialog-art { height: 180px; }
   .title-dialog-content { padding: 0 18px 24px; }
