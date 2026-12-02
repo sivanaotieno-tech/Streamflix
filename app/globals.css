@@ -217,11 +217,29 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,.22) transparent;
 }
+.title-dialog-banner-wrap {
+  padding: 10px clamp(14px, 2.4vw, 26px) 0;
+}
+.title-dialog-banner-label {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  color: #dceeff;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .18em;
+}
+.title-dialog-banner-label span + span {
+  color: #35a8f5;
+}
 .title-dialog-art {
   position: relative;
-  height: clamp(92px, 12vh, 122px);
+  height: clamp(76px, 10vh, 96px);
   overflow: hidden;
-  background: radial-gradient(ellipse at 70% 20%, rgba(99,102,241,.3), transparent 55%), #101827;
+  border: 1px solid rgba(53,168,245,.25);
+  border-radius: 7px;
+  background: radial-gradient(ellipse at 70% 20%, rgba(53,168,245,.45), transparent 55%), linear-gradient(110deg,#0b3150,#07111e 70%);
 }
 .title-dialog-art img {
   width: 100%;
@@ -233,8 +251,40 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .title-dialog-art-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, #0b0d12 0%, rgba(11,13,18,.12) 65%, rgba(0,0,0,.18) 100%),
-              linear-gradient(90deg, rgba(0,0,0,.38), transparent 80%);
+  background: linear-gradient(90deg,rgba(3,10,18,.9),rgba(3,10,18,.28) 65%,rgba(3,10,18,.64)),linear-gradient(0deg,rgba(3,10,18,.55),transparent 80%);
+}
+.title-dialog-banner-copy {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: clamp(8px,2vw,24px);
+  padding: 0 clamp(12px,3vw,30px);
+}
+.title-dialog-banner-brand {
+  color: #8ed4ff;
+  font-size: clamp(8px,1vw,11px);
+  font-weight: 950;
+  letter-spacing: .14em;
+}
+.title-dialog-banner-title {
+  overflow: hidden;
+  color: #fff;
+  font-size: clamp(14px,2.4vw,27px);
+  font-weight: 950;
+  line-height: 1;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 16px rgba(0,0,0,.75);
+  white-space: nowrap;
+}
+.title-dialog-banner-year {
+  color: #e4f4ff;
+  font-size: clamp(8px,1vw,11px);
+  font-weight: 800;
+  letter-spacing: .08em;
+  white-space: nowrap;
 }
 .title-dialog-content {
   position: relative;
@@ -248,7 +298,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .streamivio-title-dialog .text-purple-300 { color: #c4b5fd; }
 .streamivio-title-dialog [class~="bg-[#e50914]"] { background: #6d4aff; }
 @media (max-width: 640px) {
-  .title-dialog-art { height: 82px; }
+  .title-dialog-banner-wrap { padding: 8px 10px 0; }
+  .title-dialog-art { height: 68px; }
+  .title-dialog-banner-copy { gap: 8px; padding: 0 10px; }
+  .title-dialog-banner-brand { font-size: 7px; letter-spacing: .08em; }
+  .title-dialog-banner-title { font-size: clamp(12px,4vw,18px); }
+  .title-dialog-banner-year { font-size: 7px; letter-spacing: 0; }
   .title-dialog-content { padding: 0 18px 24px; }
   .streamivio-title-dialog { border-radius: 16px; }
 }
