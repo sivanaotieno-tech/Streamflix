@@ -219,7 +219,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 }
 .title-dialog-art {
   position: relative;
-  height: clamp(190px, 30vh, 310px);
+  height: clamp(92px, 12vh, 122px);
   overflow: hidden;
   background: radial-gradient(ellipse at 70% 20%, rgba(99,102,241,.3), transparent 55%), #101827;
 }
@@ -248,7 +248,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .streamivio-title-dialog .text-purple-300 { color: #c4b5fd; }
 .streamivio-title-dialog [class~="bg-[#e50914]"] { background: #6d4aff; }
 @media (max-width: 640px) {
-  .title-dialog-art { height: 180px; }
+  .title-dialog-art { height: 82px; }
   .title-dialog-content { padding: 0 18px 24px; }
   .streamivio-title-dialog { border-radius: 16px; }
 }
