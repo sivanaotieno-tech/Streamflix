@@ -1,11 +1,13 @@
 "use client";
 
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useMemo,useRef,useState,type FormEvent} from "react";
 import {Search,Play,Plus,Film,X,LoaderCircle,Home as HomeIcon,Compass,Clapperboard,Tv,Bookmark,Gamepad2,UserRound, CreditCard, Users, Trophy, FileVideo,BookOpen} from "lucide-react";
 import {StreamivioLogo} from "@/components/streamivio-logo";
 import {onAuthStateChanged,signOut as firebaseSignOut} from "firebase/auth";
 import {firebaseAuth} from "@/lib/firebase-client";
+import {isTrustedPlaybackProviderUrl,type PlaybackProvider} from "@/lib/playback-providers";
 import {OpeningScreen} from "@/components/opening-screen";
+import {CastMemberGallery,type CastMember} from "@/components/title-cast-section";
 
 type Item={
   id:string|number;
@@ -23,6 +25,9 @@ type Item={
   imdbId?:string;
   imdb_id?:string;
   imdbID?:string;
+  animeId?:string;
+  anime_id?:string;
+  franchise?:"marvel"|"dc";
   tmdbId?:string|number;
   tmdb_id?:string|number;
   media_type?:string;
@@ -34,10 +39,12 @@ type Item={
   developer?:string|null;
   publisher?:string|null;
   cast?:string[];
+  castMembers?:CastMember[];
   directors?:string[];
   runtime?:string|null;
   contentRating?:string|null;
 };
+type AuthUser={email:string;displayName?:string|null;photoURL?:string|null};
 
 const SEARCH_CATEGORIES=[["All","all"],["Movies","movies"],["TV Shows","tv"],["Anime","anime"],["Documentaries","documentaries"],["Kids & Family","kids"],["Reality","reality"],["Games","games"]] as const;
 
@@ -46,18 +53,12 @@ const isTvItem=(item:Item|null)=>{
   const source=String(item?.source||"").toLowerCase();
   return ["tv","tvshow","tv show","series","anime","documentary","documentaries","kids","reality"].includes(type)||source.includes("tv show");
 };
+const isAnimeItem=(item:Item|null)=>String(item?.type||item?.media_type||"").toLowerCase()==="anime";
 const isGameItem=(item:Item|null)=>String(item?.type||"").toLowerCase()==="game"||String(item?.id||"").startsWith("game-");
 const getCanonicalTitleUrl=(item:Item)=>{
   const rawId=String(item.imdbId||item.imdb_id||item.imdbID||item.id||"");
   const id=rawId.startsWith("imdb-")?rawId.slice(5):rawId;
   return (isTvItem(item)?"/tv-show/":"/movie/")+encodeURIComponent(id);
-};
-const getIdFromEmbedUrl=(value:string)=>{
-  try{
-    const parts=new URL(value).pathname.split("/").filter(Boolean);
-    const index=parts.findIndex(part=>part==="movie"||part==="tv");
-    return index>=0?parts[index+1]||"": "";
-  }catch{return "";}
 };
 const progressKeyFor=(id:string)=>"streamivio:vidsrc-progress:"+id.toLowerCase();
 type SkipRange={start:number;end:number};
@@ -112,7 +113,7 @@ function CatalogPoster({item,className,imageClassName}:{item:Item;className:stri
 
   return <div ref={node} className={className}>
     {poster
-      ? <img src={poster} alt={String(item.title||item.name||"")} className={imageClassName} loading="lazy" onError={()=>{setPoster(null);if(!fromLookup)setRequested(false);}}/>
+      ? <img src={poster.startsWith("/api/poster/image?")?poster:"/api/poster/image?url="+encodeURIComponent(poster)} alt={String(item.title||item.name||"")+" poster"} className={imageClassName} loading="lazy" onError={()=>{setPoster(null);if(!fromLookup)setRequested(false);}}/>
       : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-800 via-zinc-900 to-black"><Film className="h-10 w-10 text-zinc-700"/></div>}
   </div>;
 }
@@ -140,6 +141,10 @@ function Row({title,items,onOpen}:{title:string;items:Item[];onOpen:(m:Item)=>vo
 
 export default function Home(){
   const[rows,setRows]=useState<Record<string,Item[]>>({});
+  const[franchiseMarvel,setFranchiseMarvel]=useState<Item[]>([]);
+  const[franchiseDc,setFranchiseDc]=useState<Item[]>([]);
+  const[recentReleases,setRecentReleases]=useState<Item[]>([]);
+  const[recentReleasesError,setRecentReleasesError]=useState("");
   const[hero,setHero]=useState<Item|null>(null);
   const[q,setQ]=useState("");
   const[results,setResults]=useState<Item[]>([]);
@@ -174,16 +179,11 @@ export default function Home(){
   const[playbackFormat,setPlaybackFormat]=useState("");
   const[playbackLoading,setPlaybackLoading]=useState(false);
   const[playbackError,setPlaybackError]=useState("");
-  const[vidsrcOptionsOpen,setVidSrcOptionsOpen]=useState(false);
-  const[subtitleLanguage,setSubtitleLanguage]=useState("en");
-  const[autoplay,setAutoplay]=useState(false);
-  const[autoNext,setAutoNext]=useState(false);
+  const[playbackProviders,setPlaybackProviders]=useState<PlaybackProvider[]>([]);
+  const[playbackProviderIndex,setPlaybackProviderIndex]=useState(0);
   const[season,setSeason]=useState("");
   const[episode,setEpisode]=useState("");
-  const[customSubtitleUrl,setCustomSubtitleUrl]=useState("");
-  const[customSubtitleLabel,setCustomSubtitleLabel]=useState("Custom subtitle");
-  const[customSubtitleLang,setCustomSubtitleLang]=useState("en");
-  const[startAt,setStartAt]=useState("");
+  const[animeAudio,setAnimeAudio]=useState<"sub"|"dub">("sub");
   const[playerContentId,setPlayerContentId]=useState("");
   const[resumeSeconds,setResumeSeconds]=useState(0);
   const[autoSkip,setAutoSkip]=useState(false);
@@ -192,9 +192,6 @@ export default function Home(){
   const directVideoRef=useRef<HTMLVideoElement|null>(null);
   const lastAutoSkipRef=useRef<string>("");
   const[pendingDirectResume,setPendingDirectResume]=useState(0);
-  const[vidsrcInfo,setVidSrcInfo]=useState<any|null>(null);
-  const[vidsrcInfoLoading,setVidSrcInfoLoading]=useState(false);
-  const[vidsrcInfoError,setVidSrcInfoError]=useState("");
   const playerIframeRef=useRef<HTMLIFrameElement|null>(null);
 
   // Chrome/Edge/Firefox need Media Source Extensions via hls.js for HLS streams.
@@ -234,10 +231,31 @@ export default function Home(){
     return()=>{cancelled=true;hls?.destroy();if(script?.parentNode)script.parentNode.removeChild(script);};
   },[playbackFormat,playbackUrl]);
   const[list,setList]=useState<Item[]>([]);
+  const homeItems=useMemo(()=>{
+    const unique=new Map<string,Item>();
+    for(const item of Object.values(rows).flat()){
+      const key=String(item.imdbId||item.imdb_id||item.imdbID||item.tmdbId||item.tmdb_id||item.id);
+      if(!unique.has(key))unique.set(key,item);
+    }
+    return Array.from(unique.values());
+  },[rows]);
+  const franchiseItems=(pattern:RegExp)=>homeItems.filter(item=>pattern.test(String(item.title||item.name||"")));
+  const franchiseMarvelLocal=franchiseItems(/marvel|avengers|spider-man|x-men|deadpool|iron man|captain america|thor|doctor strange|guardians of the galaxy|black panther|ant-man/i);
+  const franchiseDcLocal=franchiseItems(/dc comics|batman|superman|wonder woman|aquaman|justice league|joker|shazam|the flash|peacemaker|blue beetle|creature commandos|harley quinn|titans/i);
+  const recommendationGenres=new Set(list.flatMap(item=>item.genres||[]).map(genre=>genre.toLowerCase()));
+  const recommendations=[...homeItems]
+    .filter(item=>!list.some(saved=>String(saved.id)===String(item.id)))
+    .sort((left,right)=>{
+      const leftMatch=(left.genres||[]).filter(genre=>recommendationGenres.has(genre.toLowerCase())).length;
+      const rightMatch=(right.genres||[]).filter(genre=>recommendationGenres.has(genre.toLowerCase())).length;
+      return rightMatch-leftMatch||(right.rating||0)-(left.rating||0);
+    })
+    .slice(0,20);
+  const[continueWatching,setContinueWatching]=useState<Item[]>([]);
   const [browse,setBrowse]=useState("Home");
   const [welcomeDismissed,setWelcomeDismissed]=useState(false);
   const [loading,setLoading]=useState(true);
-  const [authUser,setAuthUser]=useState<{email:string}|null>(null);
+  const[authUser,setAuthUser]=useState<AuthUser|null>(null);
   const [authStatusLoading,setAuthStatusLoading]=useState(true);
 
   useEffect(()=>{
@@ -271,7 +289,6 @@ export default function Home(){
     setAuthUser(null);
   };
 
-  const providerSeasons=Array.isArray(vidsrcInfo?.seasons)?vidsrcInfo.seasons:[];
   const activeSkipKey=skipPointsKeyFor(playerContentId||String(selected?.id||""),season,episode);
 
   useEffect(()=>{
@@ -296,13 +313,22 @@ export default function Home(){
       return next;
     });
   };
-  const isJujutsuKaisen=/jujutsu kaisen/i.test(String(selected?.title||selected?.name||""));
   const isOnePieceTitle=/one piece/i.test(String(selected?.title||selected?.name||""));
-  const seasonNumbers=new Set<number>(providerSeasons.map((entry:any)=>Number(entry?.season??entry)).filter((value:number)=>Number.isInteger(value)&&value>0));
-  if(isJujutsuKaisen){seasonNumbers.add(1);seasonNumbers.add(2);seasonNumbers.add(3);}
-  const isJoJoTitle=/jojo.?s bizarre adventure/i.test(String(selected?.title||selected?.name||""));
-  if(isJoJoTitle){for(let part=1;part<=6;part++)seasonNumbers.add(part);}
-  const seasonOptions=Array.from(seasonNumbers).sort((a,b)=>a-b).map(season=>({season}));
+  const progressBucket=Math.floor(resumeSeconds/10);
+
+  useEffect(()=>{
+    const watched=homeItems.filter(item=>{
+      const ids=[item.imdbId,item.imdb_id,item.imdbID,item.tmdbId,item.tmdb_id,item.id]
+        .filter((value):value is string|number=>typeof value==="string"||typeof value==="number");
+      try{
+        return ids.some(id=>Number(localStorage.getItem(progressKeyFor(String(id)))||0)>0);
+      }catch(error){
+        console.error("Saved playback progress could not be read",error);
+        return false;
+      }
+    });
+    setContinueWatching(watched.slice(0,20));
+  },[homeItems,progressBucket]);
 
   const get=async(s:string,p:string)=>{
     const r=await fetch("/api/catalog?source="+s+"&path="+encodeURIComponent(p));
@@ -311,8 +337,28 @@ export default function Home(){
   };
 
   const play=(m:Item)=>{
-    setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setPlaybackError("");setDetailError("");
-    setPlayerContentId("");setVidSrcInfo(null);setVidSrcInfoError("");setResumeSeconds(0);setPendingDirectResume(0);setStartAt("");
+    setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setPlaybackError("");setPlaybackProviders([]);setPlaybackProviderIndex(0);setDetailError("");
+    setPlayerContentId("");setResumeSeconds(0);setPendingDirectResume(0);setAnimeAudio("sub");
+  };
+
+  const tryNextPlaybackProvider=()=>{
+    const nextIndex=playbackProviderIndex+1;
+    const nextProvider=playbackProviders[nextIndex];
+    if(!nextProvider){
+      setPlaybackError("No more playback sources are available for this title.");
+      return;
+    }
+    setPlaybackProviderIndex(nextIndex);
+    setPlaybackUrl(nextProvider.url);
+    setPlaybackError("");
+  };
+
+  const selectPlaybackProvider=(index:number)=>{
+    const provider=playbackProviders[index];
+    if(!provider)return;
+    setPlaybackProviderIndex(index);
+    setPlaybackUrl(provider.url);
+    setPlaybackError("");
   };
 
   useEffect(()=>{
@@ -323,23 +369,34 @@ export default function Home(){
     }
     const controller=new AbortController();
     const title=String(selected.title||selected.name||"");
-    const params=new URLSearchParams({
-      id:String(selected.id),
-      title,
-      type:String(selected.type||selected.media_type||(String(selected.id).startsWith("game-")?"game":"movie"))
-    });
-    const imdbId=String(selected.imdbId||selected.imdb_id||selected.imdbID||"");
-    const tmdbId=String(selected.tmdbId||selected.tmdb_id||"");
-    if(imdbId)params.set("imdb_id",imdbId);
-    if(tmdbId)params.set("tmdb_id",tmdbId);
+    const requestDetails=async()=>{
+      let imdbId=String(selected.imdbId||selected.imdb_id||selected.imdbID||"");
+      if(!/^tt\d+$/i.test(imdbId)&&!isGameItem(selected)){
+        const posterParams=new URLSearchParams({title,year:String(selected.year||""),type:String(selected.type||selected.media_type||"movie")});
+        const posterResponse=await fetch("/api/poster?"+posterParams.toString(),{signal:controller.signal});
+        if(!posterResponse.ok)throw new Error("IMDb ID lookup returned HTTP "+posterResponse.status);
+        const posterPayload=await posterResponse.json();
+        imdbId=typeof posterPayload.imdbId==="string"?posterPayload.imdbId:"";
+      }
+      const params=new URLSearchParams({
+        id:String(selected.id),
+        title,
+        type:String(selected.type||selected.media_type||(String(selected.id).startsWith("game-")?"game":"movie")),
+        imdb_id:imdbId
+      });
+      const tmdbId=String(selected.tmdbId||selected.tmdb_id||"");
+      if(tmdbId)params.set("tmdb_id",tmdbId);
+      const response=await fetch("/api/title?"+params.toString(),{signal:controller.signal,cache:"no-store"});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||!payload.available||!payload.title){
+        throw new Error(payload.message||payload.error||"Title details could not be loaded.");
+      }
+      return payload;
+    };
     setTitleDetails(null);setTitleDetailsLoading(true);setTitleDetailsMessage("");
     setTitleDetailsMetadataAvailable(false);setTitleDetailsError("");
-    fetch("/api/title?"+params.toString(),{signal:controller.signal,cache:"no-store"})
-      .then(async response=>{
-        const payload=await response.json().catch(()=>({}));
-        if(!response.ok||!payload.available||!payload.title){
-          throw new Error(payload.message||payload.error||"Title details could not be loaded.");
-        }
+    requestDetails()
+      .then(payload=>{
         setTitleDetails(payload.title);
         setTitleDetailsMessage(typeof payload.message==="string"?payload.message:"");
         setTitleDetailsMetadataAvailable(Boolean(payload.metadata_available));
@@ -353,89 +410,58 @@ export default function Home(){
     return()=>controller.abort();
   },[selected]);
 
-  const buildVidSrcUrl=(baseUrl:string,contentId:string,kind:"movie"|"tv",resumeOverride?:number)=>{
-    const url=new URL(baseUrl);
-    if(url.origin!=="https://vidsrc.sh"||!url.pathname.startsWith("/embed/"))return baseUrl;
-    if(!(/^tt\d{5,10}$/i.test(contentId)||/^\d{1,12}$/.test(contentId)))return baseUrl;
-
-    if(kind==="tv"){
-      const seasonNumber=season.trim()?Number(season):NaN;
-      const episodeNumber=episode.trim()?Number(episode):NaN;
-      url.pathname="/embed/tv/"+encodeURIComponent(contentId);
-      if(Number.isInteger(seasonNumber)&&seasonNumber>0&&Number.isInteger(episodeNumber)&&episodeNumber>0){
-        url.pathname+="/"+seasonNumber+"/"+episodeNumber;
-      }
-    }else{
-      url.pathname="/embed/movie/"+encodeURIComponent(contentId);
-    }
-    url.search="";
-
-    if(autoplay)url.searchParams.set("autoplay","1");
-    if(kind==="tv"&&autoNext)url.searchParams.set("autonext","1");
-    const lang=subtitleLanguage.trim();
-    if(lang&&/^[a-z]{2,3}(,[a-z]{2,3}){0,2}$/i.test(lang))url.searchParams.set("ds_lang",lang);
-
-    let saved=0;
-    if(resumeOverride!==undefined)saved=resumeOverride;
-    else if(startAt.trim())saved=Number(startAt);
-    else{
-      try{saved=Number(localStorage.getItem("streamivio:vidsrc-progress:"+contentId.toLowerCase())||0);}catch{saved=0;}
-    }
-    if(Number.isFinite(saved)&&saved>0)url.searchParams.set("startAt",String(Math.floor(saved)));
-
-    if(customSubtitleUrl.trim()){
-      const subtitleUrl=new URL(customSubtitleUrl.trim());
-      if(subtitleUrl.protocol!=="https:")throw new Error("Custom subtitle files must use an HTTPS URL.");
-      url.searchParams.set("sub_url",subtitleUrl.toString());
-      if(customSubtitleLabel.trim())url.searchParams.set("sub_label",customSubtitleLabel.trim().slice(0,80));
-      if(/^[a-z]{2,3}$/i.test(customSubtitleLang.trim()))url.searchParams.set("sub_lang",customSubtitleLang.trim());
-    }
-    return url.toString();
-  };
-
   const startPlayback=async(resumeOverride?:number)=>{
     if(!selected)return;
     if(isGameItem(selected)){
       setPlaybackError("Games are listed for discovery, not streamed in Streamivio. Use the official game page above for platform and purchase information.");
       return;
     }
-    setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");
-    setVidSrcInfoError("");
+    if(isTvItem(selected)&&(!/^\d{1,3}$/.test(season)||Number(season)<1||!/^\d{1,4}$/.test(episode)||Number(episode)<1)){
+      setPlaybackError("Choose a valid season and episode before playing this series.");
+      return;
+    }
+    setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");setPlaybackProviders([]);setPlaybackProviderIndex(0);
     const kind:"movie"|"tv"=isTvItem(selected)?"tv":"movie";
     const resolvedImdbId=String(selected.imdbId||selected.imdb_id||selected.imdbID||titleDetails?.imdbId||titleDetails?.imdb_id||titleDetails?.imdbID||"");
     const resolvedTmdbId=String(selected.tmdbId||selected.tmdb_id||titleDetails?.tmdbId||titleDetails?.tmdb_id||"");
     try{
       // Prefer authorized catalog URLs; otherwise ask the server to resolve a known title ID.
+      const resolvedAnimeId=String(selected.animeId||selected.anime_id||titleDetails?.animeId||titleDetails?.anime_id||"");
       const playbackParams=new URLSearchParams({id:String(selected.id),title:String(selected.title||selected.name||""),type:String(selected.type||selected.media_type||(isGameItem(selected)?"game":"movie")),imdb_id:resolvedImdbId,tmdb_id:resolvedTmdbId});
-      if(kind==="tv"&&season.trim()&&episode.trim()){playbackParams.set("season",season);playbackParams.set("episode",episode);}
-      if(autoplay)playbackParams.set("autoplay","1");
-      if(kind==="tv"&&autoNext)playbackParams.set("autonext","1");
-      if(subtitleLanguage.trim())playbackParams.set("ds_lang",subtitleLanguage.trim());
-      if(startAt.trim())playbackParams.set("startAt",startAt.trim());
+      if(resolvedAnimeId)playbackParams.set("anime_id",resolvedAnimeId);
+      if(kind==="tv"){playbackParams.set("season",season);playbackParams.set("episode",episode);}
+      if(isAnimeItem(selected))playbackParams.set("audio",animeAudio);
       const response=await fetch("/api/playback?"+playbackParams.toString(),{cache:"no-store"});
       const data=await response.json().catch(()=>({}));
+      if(response.ok&&data.available&&Array.isArray(data.providers)){
+        const providers=data.providers.filter((provider:unknown):provider is PlaybackProvider=>{
+          if(!provider||typeof provider!=="object")return false;
+          const value=provider as Partial<PlaybackProvider>;
+          return typeof value.id==="string"&&typeof value.name==="string"&&typeof value.url==="string"
+            &&isTrustedPlaybackProviderUrl(value.id,value.url);
+        });
+        if(providers.length===0)throw new Error("The playback service returned no valid provider URLs.");
+        setPlaybackProviders(providers);setPlaybackProviderIndex(0);
+        setPlaybackUrl(providers[0].url);setPlaybackFormat("external");
+        setPlayerContentId(String(resolvedImdbId||resolvedTmdbId||selected.id));
+        return;
+      }
       if(response.ok&&data.available&&typeof data.stream_url==="string"){
+        const providerUrl=new URL(data.stream_url);
+        if(providerUrl.protocol!=="https:"||providerUrl.username||providerUrl.password)throw new Error("The authorized playback resolver returned an invalid player URL.");
+        if(!["mp4","hls","external"].includes(data.format))throw new Error("The authorized playback resolver returned an unsupported media format.");
         const directProgressId=String(resolvedImdbId||resolvedTmdbId||selected.id);
-        let initialStart=resumeOverride!==undefined?resumeOverride:(startAt.trim()?Number(startAt):0);
+        let initialStart=resumeOverride!==undefined?resumeOverride:0;
         if(!initialStart){
           try{initialStart=Number(localStorage.getItem(progressKeyFor(directProgressId))||0);}catch{initialStart=0;}
         }
         setPlayerContentId(directProgressId);
         setPendingDirectResume(Number.isFinite(initialStart)&&initialStart>0?initialStart:0);
-        setPlaybackUrl(data.stream_url);setPlaybackFormat(data.format||"external");return;
-      }
-      if(response.ok&&data.available&&typeof data.embed_url==="string"){
-        const contentId=String(data.content_id||data.imdb_id||data.tmdb_id||resolvedImdbId||resolvedTmdbId||getIdFromEmbedUrl(data.embed_url)||"");
-        if(!contentId)throw new Error("The player URL did not include a valid IMDb or TMDB ID.");
-        setPlayerContentId(contentId);
-        if(Array.isArray(data.seasons))setVidSrcInfo(data);
-        if(kind==="tv"&&!season.trim()&&!episode.trim()&&Array.isArray(data.seasons)&&data.seasons.length>0){setPlaybackFormat("iframe");return;}
-        setPlaybackUrl(buildVidSrcUrl(data.embed_url,contentId,kind,resumeOverride));
-        setPlaybackFormat("iframe");return;
+        setPlaybackUrl(providerUrl.toString());setPlaybackFormat(data.format);return;
       }
 
       if(!response.ok||!data.available){
-        throw new Error(data.message||data.error||"The website playback resolver could not find a verified provider ID for this title.");
+        throw new Error(data.message||data.error||"No authorized playback source is configured for this title.");
       }
       throw new Error("The playback resolver returned an unsupported response. Please try again.");
     }catch(error){
@@ -446,59 +472,11 @@ export default function Home(){
   };
 
   useEffect(()=>{
-    if(playbackFormat!=="iframe"||!playerContentId||!selected){
-      setVidSrcInfo(null);setVidSrcInfoError("");setVidSrcInfoLoading(false);return;
-    }
-    const controller=new AbortController();
-    const kind=isTvItem(selected)?"tv":"movie";
-    const params=new URLSearchParams({id:playerContentId,type:kind});
-    if(kind==="tv"&&season.trim()&&episode.trim()){
-      params.set("season",season);params.set("episode",episode);
-    }
-    setVidSrcInfoLoading(true);setVidSrcInfoError("");
-    fetch("/api/playback/info?"+params.toString(),{signal:controller.signal,cache:"no-store"})
-      .then(async response=>{
-        const payload=await response.json().catch(()=>({}));
-        if(!response.ok)throw new Error(payload.message||"No playback information is available for this title.");
-        setVidSrcInfo((current:any)=>({...payload,seasons:Array.isArray(payload.seasons)?payload.seasons:current?.seasons}));
-      })
-      .catch(error=>{
-        if(error instanceof Error&&error.name==="AbortError")return;
-        setVidSrcInfo(null);setVidSrcInfoError(error instanceof Error?error.message:"Playback information is unavailable.");
-      })
-      .finally(()=>setVidSrcInfoLoading(false));
-    return()=>controller.abort();
-  },[playbackFormat,playerContentId,selected,season,episode]);
-
-  useEffect(()=>{
     if(!playerContentId)return;
     try{
       const saved=Number(localStorage.getItem(progressKeyFor(playerContentId))||0);
       setResumeSeconds(Number.isFinite(saved)&&saved>0?saved:0);
     }catch{setResumeSeconds(0);}
-  },[playerContentId]);
-
-  useEffect(()=>{
-    const onPlayerMessage=(event:MessageEvent)=>{
-      if(event.origin!=="https://vidsrc.sh")return;
-      if(event.source!==playerIframeRef.current?.contentWindow)return;
-      if(!event.data||event.data.type!=="PLAYER_EVENT"||!event.data.data||typeof event.data.data!=="object")return;
-      if(!playerContentId)return;
-      const data=event.data.data;
-      const status=String(data.player_status||"");
-      const progress=Number(data.player_progress);
-      const duration=Number(data.player_duration);
-      if(status==="completed"||(Number.isFinite(duration)&&duration>0&&Number.isFinite(progress)&&progress>=duration-2)){
-        try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}
-        setResumeSeconds(0);return;
-      }
-      if(!["playing","paused","seeked"].includes(status)||!Number.isFinite(progress)||progress<0)return;
-      const seconds=Math.floor(progress);
-      try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}
-      setResumeSeconds(seconds);
-    };
-    window.addEventListener("message",onPlayerMessage);
-    return()=>window.removeEventListener("message",onPlayerMessage);
   },[playerContentId]);
 
   const runSearch=async(query:string,category:string,country=searchCountry,year=searchYear,ageRating=searchAgeRating,sort=searchSort)=>{
@@ -603,6 +581,19 @@ export default function Home(){
   },[]);
 
   useEffect(()=>{
+    fetch("/api/search?scope=all&popular=1&sort=year&limit=20")
+      .then(async response=>{
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||"Recent releases catalog unavailable");
+        setRecentReleases(Array.isArray(data.results)?data.results as Item[]:[]);
+      })
+      .catch(error=>{
+        console.error("Recent releases could not be loaded",error);
+        setRecentReleasesError("Recent releases are temporarily unavailable.");
+      });
+  },[]);
+
+  useEffect(()=>{
     const params=new URLSearchParams({scope:"movies",popular:"1",limit:"60",offset:"0"});
     if(movieGenre)params.set("genre",movieGenre);
     setMovieShelfLoading(true);
@@ -636,6 +627,18 @@ export default function Home(){
       const items=Array.isArray(data.results)?data.results as Item[]:[];
       setRows(current=>({...current,[title]:items}));
     })).catch(error=>console.error("Some local catalog shelves could not be loaded",error));
+  },[]);
+
+  useEffect(()=>{
+    const load=async(franchise:"marvel"|"dc")=>{
+      const response=await fetch(`/api/search?scope=all&popular=1&franchise=${franchise}&limit=100`);
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||`${franchise} collection unavailable`);
+      const items=Array.isArray(data.results)?data.results as Item[]:[];
+      if(franchise==="marvel")setFranchiseMarvel(items);
+      else setFranchiseDc(items);
+    };
+    Promise.all([load("marvel"),load("dc")]).catch(error=>console.error("Franchise collections could not be loaded",error));
   },[]);
 
   useEffect(()=>{
@@ -796,6 +799,13 @@ export default function Home(){
     {loading&&!hero&&<div className="flex min-h-screen items-center justify-center text-zinc-400"><div className="text-center"><div className="mb-4 flex justify-center"><StreamivioLogo className="text-3xl"/></div><div>Loading your entertainment...</div></div></div>}
 
     {!q.trim()&&<div className="relative z-10 mx-auto max-w-[1700px] pt-5">
+      {browse==="Home"&&<Row title="Continue Watching" items={continueWatching} onOpen={play}/>}
+      {browse==="Home"&&<Row title="Popular Movies" items={(rows["Movies to Explore"]||[]).slice(0,20)} onOpen={play}/>}
+      {browse==="Home"&&<Row title="Trending Shows" items={(rows["TV to Explore"]||[]).slice(0,20)} onOpen={play}/>}
+      {browse==="Home"&&<Row title="Recommended for You" items={recommendations} onOpen={play}/>}
+      {browse==="Home"&&<Row title="Recent Releases" items={recentReleases} onOpen={play}/>}
+      {browse==="Home"&&<Row title="Marvel Collection" items={franchiseMarvel.length?franchiseMarvel:franchiseMarvelLocal} onOpen={play}/>}
+      {browse==="Home"&&<Row title="DC Collection" items={franchiseDc.length?franchiseDc:franchiseDcLocal} onOpen={play}/>}
       {browse==="Games"&&gamesLoading&&<div className="mb-4 flex items-center gap-2 px-4 text-sm text-zinc-400 md:px-12"><LoaderCircle className="h-4 w-4 animate-spin"/>Loading games from the local catalog…</div>}
       {browse==="Movies"&&<div className="mb-5 flex flex-wrap items-center gap-2 px-4 md:px-12">
         <span className="mr-1 text-xs text-zinc-400">Genre</span>
@@ -808,6 +818,7 @@ export default function Home(){
         >{label}</button>)}
         {movieShelfLoading&&<LoaderCircle aria-label="Loading movies" className="h-4 w-4 animate-spin text-zinc-400"/>}
       </div>}
+      {browse==="Home"&&recentReleasesError&&<p role="status" className="mb-4 px-4 text-sm text-amber-300 md:px-12">{recentReleasesError}</p>}
       {browse==="My List"
         ? <Row title="My List" items={list} onOpen={play}/>
         : Object.entries(rows)
@@ -827,11 +838,11 @@ export default function Home(){
 
     {selected&&playbackUrl&&<div className="fixed inset-0 z-[70] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Streamivio video player">
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#111] px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3"><div className="min-w-0 truncate text-sm font-semibold">{selected.title||selected.name||"Now playing"} <span className="ml-2 text-xs font-normal text-zinc-500">STREAMIVIO</span></div>{isOnePieceTitle&&(playbackFormat==="mp4"||playbackFormat==="hls")&&<button type="button" onClick={()=>{setAutoSkip(value=>!value);lastAutoSkipRef.current="";}} aria-pressed={autoSkip} className={"shrink-0 rounded px-3 py-2 text-xs font-semibold "+(autoSkip?"bg-red-600 text-white":"bg-white/10 text-zinc-300 hover:bg-white/20")}>Auto-skip {autoSkip?"On":"Off"}</button>}</div>
+        <div className="flex min-w-0 items-center gap-3"><div className="min-w-0 truncate text-sm font-semibold">{selected.title||selected.name||"Now playing"} <span className="ml-2 text-xs font-normal text-zinc-500">STREAMIVIO{playbackProviders.length>0&&` · ${playbackProviders[playbackProviderIndex]?.name||"Player"}`}</span></div>{playbackProviders.length>0&&<div className="flex shrink-0 gap-1">{playbackProviders.map((provider,index)=><button key={provider.id} type="button" onClick={()=>selectPlaybackProvider(index)} aria-pressed={playbackProviderIndex===index} className={`rounded px-2 py-1.5 text-[10px] font-semibold ${playbackProviderIndex===index?"bg-sky-500/25 text-sky-200":"bg-white/10 text-zinc-300 hover:bg-white/20"}`}>{provider.name}</button>)}</div>}{isOnePieceTitle&&(playbackFormat==="mp4"||playbackFormat==="hls")&&<button type="button" onClick={()=>{setAutoSkip(value=>!value);lastAutoSkipRef.current="";}} aria-pressed={autoSkip} className={"shrink-0 rounded px-3 py-2 text-xs font-semibold "+(autoSkip?"bg-red-600 text-white":"bg-white/10 text-zinc-300 hover:bg-white/20")}>Auto-skip {autoSkip?"On":"Off"}</button>}</div>
         <button type="button" onClick={()=>{setPlaybackUrl("");setPlaybackError("");}} className="ml-4 flex shrink-0 items-center gap-2 rounded bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20"><X className="h-4 w-4"/>Back to details</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
-        {(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div>:<iframe ref={playerIframeRef} title={"Player for "+(selected.title||selected.name||"selected title")} src={playbackUrl} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full border-0"/>}
+        {(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div>:<iframe ref={playerIframeRef} title={"Player for "+(selected.title||selected.name||"selected title")} src={playbackUrl} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onError={tryNextPlaybackProvider} className="h-full w-full border-0"/>}
       </div>
       {isOnePieceTitle?<div className="shrink-0 border-t border-white/10 bg-[#111] px-3 py-3 sm:px-5"><div className="mb-2 flex flex-wrap items-center justify-center gap-2"><span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">One Piece episode skip markers</span><button type="button" onClick={()=>setEpisodeSkipPoint("intro","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro start</button><button type="button" onClick={()=>setEpisodeSkipPoint("intro","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro end</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits start</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits end</button></div><p className="text-center text-[10px] text-zinc-500">Set markers while the One Piece episode is playing. Saved per episode on this device.</p></div>:<div className="shrink-0 border-t border-white/10 bg-[#111] px-4 py-2 text-center text-[11px] text-zinc-500">Playback controls are available for this title.</div>}
     </div>}
@@ -851,61 +862,27 @@ export default function Home(){
       {titleDetailsError&&<p role="status" className="mt-3 text-xs text-amber-300">{titleDetailsError}</p>}
       <p className="mt-3 leading-6 text-zinc-300">{detailTitle?.overview||detailTitle?.description||"A synopsis has not been added for this title yet. Check back later for more information."}</p>
       {detailTitle?.directors&&detailTitle.directors.length>0&&<p className="mt-3 text-sm text-zinc-400"><span className="text-zinc-200">Director:</span> {detailTitle.directors.join(", ")}</p>}
-      {detailTitle?.cast&&detailTitle.cast.length>0&&<p className="mt-2 text-sm text-zinc-400"><span className="text-zinc-200">Cast:</span> {detailTitle.cast.join(", ")}</p>}
+      {detailTitle?.castMembers&&detailTitle.castMembers.length>0?<div className="mt-4"><h3 className="mb-3 text-sm font-semibold text-zinc-200">Cast</h3><CastMemberGallery members={detailTitle.castMembers}/></div>:detailTitle?.cast&&detailTitle.cast.length>0&&<p className="mt-2 text-sm text-zinc-400"><span className="text-zinc-200">Cast:</span> {detailTitle.cast.join(", ")}</p>}
       {detailError&&<p role="status" className="mt-4 text-sm text-amber-300">{detailError}</p>}
-      <div className="mt-4 rounded-lg border border-white/10 bg-black/20">
-        <button type="button" onClick={()=>setVidSrcOptionsOpen(open=>!open)} aria-expanded={vidsrcOptionsOpen} className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-sm font-semibold">
-          <span>Playback settings</span><span className="text-xs text-zinc-400">{vidsrcOptionsOpen?"Hide options":"Subtitles, resume, episodes"}</span>
-        </button>
-        {vidsrcOptionsOpen&&<div className="grid gap-4 border-t border-white/10 p-4 sm:grid-cols-2">
-          <label className="grid gap-1 text-xs text-zinc-300">Subtitle language or priority list
-            <input value={subtitleLanguage} onChange={e=>setSubtitleLanguage(e.target.value)} maxLength={11} placeholder="en or en,fr,de" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
-            <span className="text-[10px] text-zinc-500">Use ISO codes, e.g. en, fr, de. Leave blank for provider default.</span>
-          </label>
-          <label className="grid gap-1 text-xs text-zinc-300">Start time in seconds
-            <input inputMode="numeric" type="number" min="0" value={startAt} onChange={e=>setStartAt(e.target.value)} placeholder={resumeSeconds>0?String(Math.floor(resumeSeconds)):"0"} className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
-          </label>
-          {isTvItem(selected)&&<>
-            <label className="grid gap-1 text-xs text-zinc-300">Season
-              <select value={season} onChange={e=>{setSeason(e.target.value);setEpisode("");}} className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm">
-                <option value="">Show season/episode picker</option>
-                {seasonOptions.map((entry:any)=><option key={entry.season} value={String(entry.season)}>Season {entry.season}</option>)}
-              </select>
-            </label>
-            <label className="grid gap-1 text-xs text-zinc-300">Episode
-              <input inputMode="numeric" type="number" min="1" disabled={!season} value={episode} onChange={e=>setEpisode(e.target.value)} placeholder="Episode number" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm disabled:opacity-50"/>
-            </label>
-            {isJujutsuKaisen&&<p className="text-[11px] text-zinc-500 sm:col-span-2">Season selection includes the series' three seasons. Individual episode playback still depends on the configured playback source.</p>}
-          </>}
-          <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={autoplay} onChange={e=>setAutoplay(e.target.checked)}/> Request autoplay after the provider's play gate</label>
-          {isTvItem(selected)&&<label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/> Automatically play the next episode</label>}
-          <div className="grid gap-2 sm:col-span-2">
-            <label className="grid gap-1 text-xs text-zinc-300">Optional custom subtitle file (HTTPS .vtt or .srt)
-              <input type="url" value={customSubtitleUrl} onChange={e=>setCustomSubtitleUrl(e.target.value)} placeholder="https://example.com/subtitles/en.vtt" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
-            </label>
-            {customSubtitleUrl.trim()&&<div className="grid gap-2 sm:grid-cols-2">
-              <label className="grid gap-1 text-xs text-zinc-300">Subtitle label
-                <input value={customSubtitleLabel} onChange={e=>setCustomSubtitleLabel(e.target.value)} maxLength={80} className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
-              </label>
-              <label className="grid gap-1 text-xs text-zinc-300">Subtitle language code
-                <input value={customSubtitleLang} onChange={e=>setCustomSubtitleLang(e.target.value)} maxLength={3} placeholder="en" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
-              </label>
-            </div>}
-            <p className="text-[11px] text-zinc-500">The subtitle host must allow browser CORS requests. Streamivio does not download the subtitle file.</p>
-          </div>
-        </div>}
-      </div>
+      {isTvItem(selected)&&<div className="mt-4 grid gap-3 rounded-lg border border-white/10 bg-black/20 p-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs text-zinc-300">Season
+          <input type="number" min="1" max="999" step="1" inputMode="numeric" value={season} onChange={e=>setSeason(e.target.value)} placeholder="Season number" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
+        </label>
+        <label className="grid gap-1 text-xs text-zinc-300">Episode
+          <input type="number" min="1" max="9999" step="1" inputMode="numeric" value={episode} onChange={e=>setEpisode(e.target.value)} placeholder="Episode number" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"/>
+        </label>
+        <p className="text-[11px] text-zinc-500 sm:col-span-2">Choose a season and episode. Streamivio will try its available player sources in order.</p>
+      </div>}
+      {isAnimeItem(selected)&&<label className="mt-3 grid gap-1 text-xs text-zinc-300">Audio
+        <select value={animeAudio} onChange={event=>setAnimeAudio(event.target.value as "sub"|"dub")} className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm">
+          <option value="sub">Japanese audio · subtitles</option>
+          <option value="dub">Dubbed audio</option>
+        </select>
+      </label>}
       {resumeSeconds>0&&<div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 px-3 py-2 text-xs text-zinc-300">
         <span>Saved playback position: {formatSeconds(resumeSeconds)}</span>
         <button type="button" onClick={()=>void startPlayback(resumeSeconds)} disabled={playbackLoading} className="rounded bg-zinc-700 px-3 py-1.5 font-semibold disabled:opacity-50">Resume</button>
       </div>}
-      {isTvItem(selected)&&seasonOptions.length>0&&<div className="mt-4 grid gap-3 rounded-lg border border-white/10 bg-black/20 p-3 sm:grid-cols-2"><label className="grid gap-1 text-xs text-zinc-300">Season<select value={season} onChange={e=>{setSeason(e.target.value);setEpisode("");}} className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm"><option value="">Choose a season</option>{seasonOptions.map((entry:any)=><option key={entry.season} value={String(entry.season)}>Season {entry.season}</option>)}</select></label><label className="grid gap-1 text-xs text-zinc-300">Episode<input type="number" min="1" inputMode="numeric" disabled={!season} value={episode} onChange={e=>setEpisode(e.target.value)} placeholder="Episode number" className="rounded border border-white/15 bg-zinc-900 px-3 py-2 text-sm disabled:opacity-50"/></label><p className="text-[11px] text-zinc-500 sm:col-span-2">Choose a season and episode, then select Play to load that episode in the player.</p></div>}
-      {vidsrcInfoLoading&&<p role="status" className="mt-3 text-xs text-zinc-400">Checking playback availability and quality…</p>}
-      {vidsrcInfo&&<div className="mt-3 rounded border border-white/10 px-3 py-2 text-xs text-zinc-300">
-        <div className="flex flex-wrap gap-3"><span className="font-semibold text-emerald-300">This title is listed as available</span>{vidsrcInfo.quality&&<span>Best reported quality: {vidsrcInfo.quality}</span>}{vidsrcInfo.year&&<span>{vidsrcInfo.year}</span>}</div>
-        {Array.isArray(vidsrcInfo.seasons)&&<p className="mt-1 text-zinc-400">{vidsrcInfo.seasons.length} season{vidsrcInfo.seasons.length===1?"":"s"} found.</p>}
-      </div>}
-      {vidsrcInfoError&&<p role="status" className="mt-3 text-xs text-amber-300">{vidsrcInfoError}</p>}
       {playbackUrl&&<div className="mt-5 overflow-hidden rounded-lg bg-black">
         {(playbackFormat==="mp4"||playbackFormat==="hls")?<video key={playbackUrl} controls autoPlay playsInline className="aspect-video w-full" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0){video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}}}>Your browser cannot play this video format.</video>:<iframe ref={playerIframeRef} title={"Player for "+(selected.title||selected.name||"selected title")} src={playbackUrl} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full border-0"/>}
         <p className="px-3 py-2 text-xs text-zinc-400">Playback controls and available subtitle options are provided by the video player. Availability can vary by title and region.</p>

@@ -1,3 +1,6 @@
 import type { NextConfig } from "next";
-const nextConfig: NextConfig = { images: { remotePatterns: [{ protocol: "https", hostname: "image.tmdb.org" }] } };
+const nextConfig: NextConfig = {
+  experimental: { agentUpgrade: "security" },
+  images: { remotePatterns: [{ protocol: "https", hostname: "image.tmdb.org" }] },
+};
 export default nextConfig;

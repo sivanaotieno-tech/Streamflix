@@ -1,10 +1,9 @@
 import "./globals.css";
 import OfflineSupport from "./OfflineSupport";
-import { LiveClock } from "@/components/live-clock";
 
 export const metadata = {
   title: "Streamivio",
-  description: "A legitimate movie, TV and live entertainment discovery platform.",
+  description: "Stories worth discovering. Movies, series, anime and more — all in one place.",
   applicationName: "Streamivio",
   manifest: "/manifest.json",
   icons: {
@@ -25,7 +24,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <OfflineSupport />
-        <LiveClock />
         {children}
       </body>
     </html>

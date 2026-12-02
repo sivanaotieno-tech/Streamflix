@@ -1,6 +1,6 @@
 # Streamivio
 
-Streamivio is a movie, TV, anime, documentary, kids/family and reality-entertainment discovery platform. The website is built with Next.js and the standalone catalog/playback API is Python.
+Streamivio is a movie, TV, anime, documentary, kids/family and reality-entertainment discovery platform. Stories worth discovering. Movies, series, anime and more — all in one place. The website is built with Next.js and the standalone catalog/playback API is Python.
 
 ## Catalog database (no Supabase)
 
@@ -48,7 +48,7 @@ The Next.js app also exposes `GET /api/title` for the selected title. For exampl
 /api/title?id=m-matrix&title=The%20Matrix&type=movie
 ```
 
-The response returns a `title` object with a consistent shape for the detail dialog: synopsis, release year, genres, poster, rating, age rating, runtime, cast/directors when available, and any resolved IMDb/TMDB identifiers. It prefers the bundled catalog, enriches an exact title match with server-side IMDb metadata when the Python metadata service is configured, and safely falls back to the catalog when enrichment is unavailable. `metadata_available` makes that distinction explicit. Game records use the same detail API but remain discovery listings; they are not presented as playable video streams.
+The response returns a `title` object with a consistent shape for the detail dialog: synopsis, release year, genres, poster, rating, age rating, runtime, cast/directors when available, cast member image URLs when supplied by the metadata service, and resolved IMDb/TMDB identifiers. Catalogue records inherit IMDb IDs from matching imported IMDb records where possible; otherwise title pages resolve an exact IMDb title/year before requesting credits. The route enriches titles with server-side metadata when the Python metadata service is configured and safely falls back to the local catalogue when enrichment is unavailable. `metadata_available` makes that distinction explicit. Movie and TV detail pages display available cast names and portraits; missing portraits use initials instead. IMDb credits and portraits require the configured metadata service to return those fields. Game records use the same detail API but remain discovery listings and are not presented as playable video streams.
 
 ## Expanded IMDb catalogue
 
@@ -60,6 +60,9 @@ Streamivio now merges its hand-curated titles with a generated IMDb chart catalo
 - Refresh: GitHub Actions → **Refresh IMDb catalogue** → **Run workflow**, or the scheduled weekly run
 - The importer stores IMDb IDs and poster URLs from chart metadata; it does not download poster files or video files.
 - IMDb charts are a curated subset, **not the entire IMDb database**. Search can continue using the configured metadata service for titles outside the local charts.
+- `app/data/expanded-catalog.ts` adds an editorial collection including the MCU, DC screen titles, anime, and popular films and series. Records carry IMDb IDs for exact title matching and poster lookup.
+- Posters load on demand through `GET /api/poster`; movie and series detail pages use the same lookup when a local poster URL is missing. Amazon and TMDB poster/cast images are fetched through the same-origin `GET /api/poster/image` proxy, which validates the host, redirect destination, image type, and size before caching the response.
+- Homepage franchise shelves use `GET /api/search?franchise=marvel` and `GET /api/search?franchise=dc` to include the full locally catalogued franchise collection.
 
 To run the importer locally (PHP 8+, Composer, cURL):
 
@@ -70,11 +73,11 @@ cd ..
 php catalog-importer/import.php
 ```
 
-The main website already has a VidSrc embed adapter in `app/api/playback/route.ts`. It uses a resolved IMDb title ID and distinguishes provider availability from verified playback. VidSrc is an external third-party provider; Streamivio does not claim its streams are licensed or guaranteed. Only enable playback for titles you are authorized to access and distribute. IMDb metadata and poster availability do not grant streaming rights. For production, prefer licensed MP4/HLS URLs or an authorized provider.
+The website's playback endpoint prefers an explicit catalog `video_url` or the server-side `STREAMIVIO_RESOLVER_URL`. When those do not provide a player, it offers BingeAPI, Varkai, and VidSrc embed players in that order. Configure and use these providers only for titles Streamivio is authorized to distribute.
 
 ## Search
 
-The website's `GET /api/search` endpoint supports `scope=all|movies|tv|anime|documentaries|kids|reality|games`, optional country/year/age-rating/genre filters, and sorting by best match, rating, newest year, or title. Search is case-, accent-, and punctuation-insensitive and ranks title matches above plot matches; the Python catalog also tolerates small spelling mistakes and searches overview text, genres, alternate titles, keywords, cast, and directors when those fields are present.
+The website's `GET /api/search` endpoint supports `scope=all|movies|tv|anime|documentaries|kids|reality|games`, optional `franchise=marvel|dc`, country/year/age-rating/genre filters, and sorting by best match, rating, newest year, or title. Search is case-, accent-, and punctuation-insensitive and ranks title matches above plot matches; the Python catalog also tolerates small spelling mistakes and searches overview text, genres, alternate titles, keywords, cast, and directors when those fields are present.
 
 For the `all`, `movies`, and `tv` scopes, the website can supplement a short local result set with server-side IMDb title-search results when the Python service is configured through `PYMOVIEDB_SERVICE_URL` or `PYMOVIEDB_API_URL`. Results are merged to avoid duplicate titles, while games remain discovery entries with official-site links rather than video playback. If an external search source fails, the API reports it in `unavailable` and preserves results from sources that still respond.
 
@@ -130,27 +133,19 @@ The local API listens on `http://127.0.0.1:8001` by default. See [the Python API
 
 ## Playback and content rights
 
-Streamivio's own direct-stream resolver only returns HTTPS `video_url` values you have configured for content you own or are licensed to distribute. A poster or metadata record does not grant streaming rights. The VidSrc iframe and its third-party availability/rights are controlled by that provider, not Streamivio; use it only where you are authorized to access and display the content. Streamivio does not extract protected player URLs or proxy third-party media bytes.
+Streamivio does not extract protected player URLs or proxy third-party media bytes. Playback prefers an explicit catalog HTTPS URL or the configured server-side resolver, then offers the BingeAPI, Varkai, and VidSrc embed players. Only use these embed providers for titles Streamivio is authorized to distribute.
 
 ## Playback integrations
 
-### VidSrc embedded player
+### Authorized resolver
 
-Streamivio can use the third-party VidSrc player when a catalog record has a known IMDb ID (imdb_id) or TMDB ID (tmdb_id). Movie embeds use https://vidsrc.sh/embed/movie/{id}; TV embeds use https://vidsrc.sh/embed/tv/{id}. A TV series can open with its built-in season/episode picker. See the [VidSrc website](https://vidsrc.sh/) and [official embed/API documentation](https://vidsrc.sh/vidsrc/docs/).
+Set `STREAMIVIO_RESOLVER_URL` to a server-side resolver that Streamivio is licensed to use. The application requests `/stream/{imdbId}` and may add `season`, `episode`, and anime `audio=sub|dub` query parameters. The resolver must return JSON with `available: true` and a valid HTTPS `stream_url`, plus an optional `format` (`mp4`, `hls`, or `external`). It must return only content Streamivio is authorized to distribute. The variable is intentionally not public and provider credentials must remain server-side.
 
-VidSrc is an external provider: availability, embed permission, advertising, and playback rights are not controlled by Streamivio. Only use content you are authorized to access and distribute.
+The embed fallback order is BingeAPI → Varkai → VidSrc. Varkai requires a TMDB ID for movie/TV titles (anime can also supply a provider anime ID); BingeAPI and VidSrc can use an IMDb or TMDB ID. TV playback requires a season and episode. When the embed fails to load, Streamivio advances to the next provider when the browser reports an iframe error, and the player also includes a manual next-source control because cross-origin player errors are not always observable. An embed URL being available does not confirm that its media will play; the API keeps `playback_verified` false.
 
 ### VidSrc-Streamer reference project
 
 Reference: [habitual69/VidSrc-Streamer on GitHub](https://github.com/habitual69/VidSrc-Streamer). Streamivio includes a separate FastAPI + SQLite resolver in the vidsrc-streamer/ folder inspired by the service pattern. It intentionally does not copy third-party URL extraction or IPTV playlist scraping. It only resolves authorized HTTPS video_url values explicitly mapped in Streamivio's own catalog. See [the resolver setup guide](vidsrc-streamer/README.md).
-
-## VidSrc player options and metadata
-
-The playback dialog supports documented VidSrc embed options: subtitle-language preference, custom HTTPS subtitle tracks, autoplay request, TV season/episode selection, optional auto-next, manual start time, and saved-position resume based on validated player messages. TV seasons and provider quality/availability metadata are fetched through Streamivio's same-origin `/api/playback/info` route, which calls the documented `/info/movie/{id}.json` and `/info/tv/{id}.json` endpoints. Metadata responses are cached by the browser/CDN for approximately five minutes.
-
-The frontend accepts progress messages only from the exact `https://vidsrc.sh` iframe origin and the current iframe window. Progress is kept in the viewer's browser local storage; it is not sent to Streamivio servers. The official/default VidSrc domain may still require a user click even when autoplay is requested.
-
-References: [VidSrc home](https://vidsrc.sh/), [embed/API documentation](https://vidsrc.sh/vidsrc/docs/).
 
 ## Account sign-in, verification email and payment gateway
 

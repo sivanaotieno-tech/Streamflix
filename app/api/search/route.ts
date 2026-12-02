@@ -215,6 +215,7 @@ export async function GET(request:NextRequest){
   const country=(params.get("country")||"").trim();
   const year=(params.get("year")||"").trim();
   const ageRating=(params.get("age_rating")||"").trim().toLocaleLowerCase();
+  const franchise=(params.get("franchise")||"").trim().toLocaleLowerCase();
   const sortParam=(params.get("sort")||"").trim().toLocaleLowerCase();
   const allowedSorts=["relevance","rating","year","title"];
   const sort=allowedSorts.includes(sortParam)?sortParam:(rawQuery&&!popular?"relevance":"rating");
@@ -242,7 +243,7 @@ export async function GET(request:NextRequest){
       ...item,name:item.title,poster_url:(item as any).poster||null,
       contentRating:(item as any).ageRating||null,playback_available:false
     }));
-    if(apiBase){
+    if(apiBase&&!franchise){
       try{
         const upstream=new URL("/catalog",apiBase);
         if(rawQuery&&!popular)upstream.searchParams.set("q",rawQuery);
@@ -278,7 +279,7 @@ export async function GET(request:NextRequest){
   }
 
   // Enrich discovery shelves with IMDb's current popular lists, not just the small bundled starter catalog.
-  if(popular&&apiBase&&(scope==="all"||scope==="movies"||scope==="tv")){
+  if(popular&&!franchise&&apiBase&&(scope==="all"||scope==="movies"||scope==="tv")){
     const types:("movie"|"tv")[]=scope==="movies"?["movie"]:scope==="tv"?["tv"]:["movie","tv"];
     const remotePopular=await Promise.all(types.map(async kind=>{
       try{return {kind,results:await fetchPopular(apiBase,kind),failed:false};}
@@ -320,6 +321,10 @@ export async function GET(request:NextRequest){
     if(!q)combined=[];
   }else{
     combined=scope==="games"?gameResults:scope==="all"?[...mediaResults,...gameResults]:mediaResults;
+  }
+
+  if(franchise==="marvel"||franchise==="dc"){
+    combined=combined.filter(item=>item.franchise===franchise);
   }
 
   const filterResult=(item:SearchRecord)=>{

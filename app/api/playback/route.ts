@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { catalog } from "../../data/catalog";
+import { buildPlaybackProviders } from "@/lib/playback-providers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,31 +24,34 @@ const normalizeTitle = (value: string) =>
 const isImdbId = (value: unknown): value is string =>
   typeof value === "string" && /^tt\d{5,12}$/i.test(value);
 
-async function resolveConfiguredSource(imdbId: string) {
+async function resolveConfiguredSource(
+  imdbId: string,
+  options: { season?: number | null; episode?: number | null; audio?: "sub" | "dub" | null } = {},
+) {
   const base = (process.env.STREAMIVIO_RESOLVER_URL || "").replace(/\/+$/, "");
   if (!base) return null;
-  try {
-    const endpoint = new URL("/stream/" + encodeURIComponent(imdbId), base);
-    const response = await fetch(endpoint, {
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) return null;
-    const payload: any = await response.json();
-    if (payload?.available !== true || !isSafeHttps(String(payload?.stream_url || ""))) return null;
-    const streamUrl = String(payload.stream_url);
-    const path = new URL(streamUrl).pathname.toLowerCase();
-    const format = payload.format === "hls" || path.endsWith(".m3u8")
-      ? "hls"
-      : payload.format === "mp4" || path.endsWith(".mp4")
-        ? "mp4"
-        : "external";
-    return { stream_url: streamUrl, format };
-  } catch (error) {
-    console.error("Streamivio configured resolver request failed:", error);
-    return null;
-  }
+  const endpoint = new URL("/stream/" + encodeURIComponent(imdbId), base);
+  if (options.season) endpoint.searchParams.set("season", String(options.season));
+  if (options.episode) endpoint.searchParams.set("episode", String(options.episode));
+  if (options.audio) endpoint.searchParams.set("audio", options.audio);
+  const response = await fetch(endpoint, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Configured authorized resolver returned HTTP " + response.status);
+  const payload: any = await response.json();
+  if (payload?.available !== true) return null;
+  const streamUrl = typeof payload?.stream_url === "string" ? payload.stream_url : "";
+  if (!isSafeHttps(streamUrl)) throw new Error("Configured resolver returned an invalid HTTPS stream URL");
+  const path = new URL(streamUrl).pathname.toLowerCase();
+  const format = payload.format === "hls" || path.endsWith(".m3u8")
+    ? "hls"
+    : payload.format === "mp4" || path.endsWith(".mp4")
+      ? "mp4"
+      : "external";
+  return { stream_url: streamUrl, format };
 }
 
 const isTvType = (value: string) =>
@@ -59,96 +63,72 @@ function positiveInteger(value: string | null): number | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function embedUrl(
-  imdbId: string,
-  kind: "movie" | "tv",
-  options: { season?: number | null; episode?: number | null; autoplay?: boolean; autonext?: boolean; startAt?: number | null; dsLang?: string | null } = {},
-) {
-  const encodedId = encodeURIComponent(imdbId);
-  const path = kind === "movie"
-    ? `/embed/movie/${encodedId}`
-    : options.season && options.episode
-      ? `/embed/tv/${encodedId}/${options.season}/${options.episode}`
-      : `/embed/tv/${encodedId}`;
-  const url = new URL(path, "https://vidsrc.sh");
-  if (options.autoplay) url.searchParams.set("autoplay", "1");
-  if (kind === "tv" && options.autonext) url.searchParams.set("autonext", "1");
-  if (options.startAt !== undefined && options.startAt !== null && options.startAt >= 0) {
-    url.searchParams.set("startAt", String(options.startAt));
-  }
-  if (options.dsLang && /^[a-z]{2,3}(,[a-z]{2,3}){0,2}$/i.test(options.dsLang)) {
-    url.searchParams.set("ds_lang", options.dsLang);
-  }
-  return url.toString();
-}
-
-async function embedResponse(
+async function authorizedPlaybackResponse(
   imdbId: string,
   kind: "movie" | "tv",
   extra: Record<string, unknown> = {},
   episode?: { season: number; episode: number },
-  options: { autoplay?: boolean; autonext?: boolean; startAt?: number | null; dsLang?: string | null } = {},
+  audio?: "sub" | "dub" | null,
+  ids: { tmdbId?: string; animeId?: string; isAnime?: boolean } = {},
 ) {
-  const infoPath = kind === "movie"
-    ? `/info/movie/${encodeURIComponent(imdbId)}.json`
-    : episode
-      ? `/info/tv/${encodeURIComponent(imdbId)}/${episode.season}/${episode.episode}.json`
-      : `/info/tv/${encodeURIComponent(imdbId)}.json`;
-
   try {
-    const infoResponse = await fetch(new URL(infoPath, "https://vidsrc.sh"), {
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(6500),
-    });
-
-    if (infoResponse.status === 404) {
+    const source = process.env.STREAMIVIO_RESOLVER_URL && isImdbId(imdbId)
+      ? await resolveConfiguredSource(imdbId, { ...episode, audio })
+      : null;
+    if (source) {
       return NextResponse.json(
-        { available: false, provider_available: false, error: "This title or episode is not currently available." },
+        {
+          available: true,
+          provider_available: true,
+          playback_verified: false,
+          format: source.format,
+          stream_url: source.stream_url,
+          content_id: imdbId || ids.tmdbId,
+          imdb_id: imdbId || undefined,
+          media_type: kind,
+          season: episode?.season,
+          episode: episode?.episode,
+          audio,
+          ...extra,
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const providers = buildPlaybackProviders({
+      imdbId,
+      tmdbId: ids.tmdbId,
+      animeId: ids.animeId,
+      kind,
+      isAnime: ids.isAnime,
+      season: episode?.season,
+      episode: episode?.episode,
+      audio,
+    });
+    if (providers.length === 0) {
+      return NextResponse.json(
+        { available: false, provider_available: false, error: "No playback provider supports the identifiers available for this title." },
         { status: 404, headers: { "Cache-Control": "no-store" } },
       );
     }
-    if (!infoResponse.ok) {
-      return NextResponse.json(
-        { available: false, provider_available: false, error: "Playback availability could not be verified.", provider_status: infoResponse.status },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
-      );
-    }
 
-    const info: any = await infoResponse.json();
-    const reportedId = String(info?.imdb_id || "");
-    if (reportedId && reportedId.toLowerCase() !== imdbId.toLowerCase()) {
-      return NextResponse.json(
-        { available: false, error: "The playback service returned a mismatched title identifier." },
-        { status: 502, headers: { "Cache-Control": "no-store" } },
-      );
-    }
-
-    const playerUrl = embedUrl(imdbId, kind, {
-      ...episode,
-      ...options,
-    });
+    const firstProvider = providers[0];
     return NextResponse.json(
       {
         available: true,
         provider_available: true,
         playback_verified: false,
-        
-        format: "iframe",
-        embed_url: playerUrl,
-        content_id: imdbId,
-        imdb_id: imdbId,
+        format: "external",
+        stream_url: firstProvider.url,
+        provider: firstProvider.id,
+        providers,
+        content_id: imdbId || ids.tmdbId,
+        imdb_id: imdbId || undefined,
+        tmdb_id: ids.tmdbId,
         media_type: kind,
-        quality: typeof info?.quality === "string" ? info.quality : null,
-        seasons: kind === "tv" && Array.isArray(info?.seasons) ? info.seasons : undefined,
-        total_episodes: typeof info?.total_episodes === "number" ? info.total_episodes : undefined,
-        season: episode?.season ?? (typeof info?.season === "number" ? info.season : undefined),
-        episode: episode?.episode ?? (typeof info?.episode === "number" ? info.episode : undefined),
-        provider_info: {
-          title: typeof info?.title === "string" ? info.title : undefined,
-          year: info?.year ?? undefined,
-          time_added: info?.time_added ?? undefined,
-        },
+        season: episode?.season,
+        episode: episode?.episode,
+        audio,
         ...extra,
       },
       { headers: { "Cache-Control": "no-store" } },
@@ -215,17 +195,21 @@ export async function GET(request: NextRequest) {
   const title = (params.get("title") || "").trim();
   const requestedType = (params.get("type") || "movie").trim().toLowerCase();
   const suppliedImdbId = (params.get("imdb_id") || params.get("imdbId") || "").trim();
+  const suppliedTmdbId = (params.get("tmdb_id") || params.get("tmdbId") || "").trim();
+  const suppliedAnimeId = (params.get("anime_id") || params.get("animeId") || "").trim();
   const kind: "movie" | "tv" = isTvType(requestedType) ? "tv" : "movie";
-  const season = positiveInteger(params.get("season"));
-  const episode = positiveInteger(params.get("episode"));
-  const startAtRaw = params.get("startAt");
-  const startAt = startAtRaw !== null && /^\d+(\.\d+)?$/.test(startAtRaw) ? Number(startAtRaw) : null;
-  const playerOptions = {
-    autoplay: params.get("autoplay") === "1",
-    autonext: params.get("autonext") === "1",
-    startAt: Number.isFinite(startAt) ? startAt : null,
-    dsLang: params.get("ds_lang"),
-  };
+  const seasonValue = params.get("season");
+  const episodeValue = params.get("episode");
+  const season = positiveInteger(seasonValue);
+  const episode = positiveInteger(episodeValue);
+  const audioValue = params.get("audio");
+  const audio = audioValue === "sub" || audioValue === "dub" ? audioValue : null;
+  if ((seasonValue !== null && !season) || (episodeValue !== null && !episode)) {
+    return NextResponse.json(
+      { available: false, error: "Season and episode must be positive integers." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if ((season && !episode) || (!season && episode)) {
     return NextResponse.json(
       { available: false, error: "Provide both season and episode for a specific TV episode." },
@@ -235,6 +219,12 @@ export async function GET(request: NextRequest) {
   if ((season || episode) && kind !== "tv") {
     return NextResponse.json(
       { available: false, error: "Season and episode are only valid for TV titles." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  if (audioValue && (!audio || requestedType !== "anime")) {
+    return NextResponse.json(
+      { available: false, error: "Audio must be sub or dub and is only valid for anime titles." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -258,10 +248,25 @@ export async function GET(request: NextRequest) {
   const catalogYear = (local as any)?.year ? String((local as any).year) : null;
   const catalogType = String((local as any)?.type || requestedType).toLowerCase();
   const resolvedKind: "movie" | "tv" = isTvType(catalogType) ? "tv" : "movie";
+  const tmdbId = /^\d{1,12}$/.test(suppliedTmdbId)
+    ? suppliedTmdbId
+    : /^\d{1,12}$/.test(String((local as any)?.tmdbId || (local as any)?.tmdb_id || ""))
+      ? String((local as any)?.tmdbId || (local as any)?.tmdb_id)
+      : /^\d{1,12}$/.test(id) ? id : undefined;
+  const animeId = /^[a-zA-Z0-9_-]{1,64}$/.test(suppliedAnimeId)
+    ? suppliedAnimeId
+    : undefined;
+  const providerIds = { tmdbId, animeId, isAnime: catalogType === "anime" || requestedType === "anime" };
+  if (audio && catalogType !== "anime") {
+    return NextResponse.json(
+      { available: false, error: "Audio selection is only valid for anime titles." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   // Prefer a configured, rights-cleared HTTPS source from the catalog.
   const localUrl = typeof (local as any)?.video_url === "string" ? (local as any).video_url : "";
-  if (localUrl && isSafeHttps(localUrl)) {
+  if (localUrl && !season && !episode && !audio && isSafeHttps(localUrl)) {
     const path = new URL(localUrl).pathname.toLowerCase();
     const format = path.endsWith(".m3u8") ? "hls" : path.endsWith(".mp4") ? "mp4" : "external";
     return NextResponse.json(
@@ -273,22 +278,25 @@ export async function GET(request: NextRequest) {
   // Prefer IDs supplied by title metadata, then IDs stored in the website catalog.
   const storedImdbId = suppliedImdbId || (local as any)?.imdb_id || (local as any)?.imdbId;
   if (isImdbId(storedImdbId)) {
-    // The configured source is tried before the external iframe. It only returns URLs explicitly
-    // configured in the authorized catalog; it does not extract third-party streams.
-    const resolved = await resolveConfiguredSource(storedImdbId);
-    if (resolved) {
-      return NextResponse.json({
-        available: true,
-        playback_verified: false,
-        stream_url: resolved.stream_url,
-        format: resolved.format,
-        content_id: storedImdbId,
-        title: catalogTitle,
-      }, { headers: { "Cache-Control": "no-store" } });
-    }
-    return embedResponse(storedImdbId, resolvedKind, { title: catalogTitle, source: suppliedImdbId ? "title-metadata" : "website-catalog" }, season && episode ? { season, episode } : undefined, playerOptions);
+    return authorizedPlaybackResponse(
+      storedImdbId,
+      resolvedKind,
+      { title: catalogTitle, source: suppliedImdbId ? "title-metadata" : "website-catalog" },
+      season && episode ? { season, episode } : undefined,
+      audio,
+      providerIds,
+    );
   }
-
+  if (tmdbId) {
+    return authorizedPlaybackResponse(
+      "",
+      resolvedKind,
+      { title: catalogTitle || undefined, source: "tmdb-title-metadata" },
+      season && episode ? { season, episode } : undefined,
+      audio,
+      providerIds,
+    );
+  }
 
   // IMDb's public suggestions endpoint is queried with punctuation variants.
   if (catalogTitle.length >= 2) {
@@ -320,11 +328,11 @@ export async function GET(request: NextRequest) {
           if (resolvedKind === "tv" && qid && !["tvseries", "tvminiseries", "tvepisode"].includes(qid)) return false;
           return true;
         });
-        if (match) return embedResponse(String(match.id), resolvedKind, {
+        if (match) return authorizedPlaybackResponse(String(match.id), resolvedKind, {
           title: String(match.l || catalogTitle), year: match.y || catalogYear,
           poster: typeof match.i?.imageUrl === "string" ? match.i.imageUrl : null,
           source: "imdb-public-suggestions",
-        }, season && episode ? { season, episode } : undefined, playerOptions);
+        }, season && episode ? { season, episode } : undefined, audio, providerIds);
       } catch (error) {
         console.error("Streamivio public IMDb suggestions lookup failed:", error);
       }
@@ -337,12 +345,12 @@ export async function GET(request: NextRequest) {
     try {
       const match = await lookupImdbId(catalogTitle, catalogYear, resolvedKind);
       if (match) {
-        return embedResponse(match.imdbId, resolvedKind, {
+        return authorizedPlaybackResponse(match.imdbId, resolvedKind, {
           title: match.title,
           year: match.year,
           poster: match.poster,
           source: "website-imdb-scraper",
-        }, season && episode ? { season, episode } : undefined, playerOptions);
+        }, season && episode ? { season, episode } : undefined, audio, providerIds);
       }
     } catch (error) {
       console.error("Streamivio website IMDb ID lookup failed:", error);
@@ -371,11 +379,16 @@ export async function GET(request: NextRequest) {
       if (response.ok) {
         const data = await response.json();
         if (isImdbId(data?.imdb_id)) {
-          return embedResponse(data.imdb_id, resolvedKind, {
+          return authorizedPlaybackResponse(data.imdb_id, resolvedKind, {
             title: data.title || catalogTitle,
             poster: data.poster_url || null,
             source: "streamivio-metadata-resolver",
-          }, season && episode ? { season, episode } : undefined, playerOptions);
+          }, season && episode ? { season, episode } : undefined, audio, {
+            ...providerIds,
+            tmdbId: /^\d{1,12}$/.test(String(data.tmdb_id || data.tmdbId || ""))
+              ? String(data.tmdb_id || data.tmdbId)
+              : providerIds.tmdbId,
+          });
         }
       }
     } catch (error) {

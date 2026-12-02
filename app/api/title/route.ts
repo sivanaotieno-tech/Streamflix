@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { catalog } from "../../data/catalog";
 import { gamesCatalog } from "../../data/games";
+import { getImdbMetadata, isAllowedMetadataImage, resolveImdbTitle } from "@/lib/imdb-metadata";
 
 type AnyRecord = Record<string, any>;
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -34,6 +35,37 @@ const textArray = (value: unknown): string[] => {
   return [];
 };
 
+function castMembersFrom(value: unknown): { name: string; imageUrl: string | null }[] {
+  if (!Array.isArray(value)) return [];
+  const members: { name: string; imageUrl: string | null }[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    const row = isRecord(entry) ? entry : {};
+    const name = typeof entry === "string" ? entry.trim() : firstText(row, ["name", "title", "actor", "original_name"]);
+    if (!name || seen.has(name.toLocaleLowerCase())) continue;
+    seen.add(name.toLocaleLowerCase());
+
+    const rawImage = firstText(row, ["imageUrl", "image_url", "image", "photoUrl", "photo_url", "photo", "profile_path"]);
+    let imageUrl: string | null = null;
+    if (rawImage.startsWith("/") && !rawImage.startsWith("//")) {
+      imageUrl = "https://image.tmdb.org/t/p/w185" + rawImage;
+    } else {
+      try {
+        const image = new URL(rawImage);
+        if (
+          image.protocol === "https:" &&
+          (image.hostname === "image.tmdb.org" || image.hostname === "m.media-amazon.com" || image.hostname.endsWith(".ssl-images-amazon.com"))
+        ) imageUrl = image.toString();
+      } catch {
+        imageUrl = null;
+      }
+    }
+    members.push({ name, imageUrl });
+    if (members.length === 16) break;
+  }
+  return members;
+}
+
 const isRecord = (value: unknown): value is AnyRecord =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -42,12 +74,15 @@ function projectDetails(base: AnyRecord, metadata?: AnyRecord | null) {
   const title = base.title || base.name || firstText(source, ["title", "Title", "name", "Name", "titleText"]) || "";
   const overview = firstText(source, ["overview", "description", "plot", "Plot", "synopsis", "plotOutline", "storyline"]) ||
     base.overview || base.description || "";
-  const poster = firstText(source, ["poster_url", "poster", "Poster", "image", "imageUrl", "primaryImage"]) ||
+  const sourcePoster = firstText(source, ["poster_url", "poster", "Poster", "image", "imageUrl", "primaryImage"]);
+  const poster = (sourcePoster && isAllowedMetadataImage(sourcePoster) ? sourcePoster : "") ||
     base.poster_url || base.poster || null;
   const genres = textArray(source.genres ?? source.genre ?? source.Genre).length ? textArray(source.genres ?? source.genre ?? source.Genre) : (base.genres ?? []);
   const country = textArray(source.country ?? source.countries ?? source.Country).length ? textArray(source.country ?? source.countries ?? source.Country) : (base.country ?? []);
   const directors = textArray(source.directors ?? source.director);
-  const cast = textArray(source.cast ?? source.stars ?? source.actorList ?? source.actors ?? source.actor);
+  const rawCast = source.cast ?? source.stars ?? source.actorList ?? source.actors ?? source.actor;
+  const cast = textArray(rawCast);
+  const castMembers = castMembersFrom(rawCast);
   const ratingSource = isRecord(source.rating) ? { ...source, rating: source.rating.ratingValue } : source;
   const rating = firstNumber(ratingSource, ["rating", "imdb_rating", "imDbRating", "imdbRating", "userRating", "ratingValue"]) ?? base.rating;
   const rawYear = firstText(source, ["year", "Year", "release_year", "datePublished", "date_published", "releaseDate", "release_date"]);
@@ -81,6 +116,7 @@ function projectDetails(base: AnyRecord, metadata?: AnyRecord | null) {
     runtime,
     directors: directors.length ? directors : (base.directors ?? []),
     cast: cast.length ? cast : (base.cast ?? []),
+    castMembers: castMembers.length ? castMembers : (base.castMembers ?? []),
     imdbId,
     imdb_id: imdbId,
     tmdbId,
@@ -171,7 +207,8 @@ export async function GET(request: NextRequest) {
 
   const serviceBase = (process.env.PYMOVIEDB_SERVICE_URL || process.env.PYMOVIEDB_API_URL || "").replace(/\/+$/, "");
   let metadata: AnyRecord | null = null;
-  let resolvedProviderId = /^tt\d+$/i.test(imdbId) ? imdbId : /^tt\d+$/i.test(id) ? id : "";
+  let resolvedProviderId = /^tt\d+$/i.test(imdbId) ? imdbId : /^tt\d+$/i.test(id) ? id :
+    (/^tt\d+$/i.test(String(local?.imdbId || "")) ? String(local?.imdbId || "") : "");
   const kind = ["tv", "anime", "documentary", "documentaries", "kids", "reality", "tvshow", "series"].includes(suppliedType) ||
     ["tv", "anime", "documentary", "kids", "reality"].includes(String(local?.type || ""))
     ? "tv" : "movie";
@@ -203,6 +240,38 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  let imdbMatch = null;
+  if (!game) {
+    imdbMatch = await resolveImdbTitle(
+      titleQuery || String(local?.title || ""),
+      String(local?.year || ""),
+      suppliedType,
+      resolvedProviderId,
+    );
+    if (!resolvedProviderId && imdbMatch) resolvedProviderId = imdbMatch.imdbId;
+  }
+
+  if (!game && resolvedProviderId) {
+    const imdbDetails = await getImdbMetadata(resolvedProviderId, suppliedType);
+    if (imdbDetails) {
+      metadata = {
+        ...metadata,
+        ...imdbDetails,
+        cast: imdbDetails.cast?.length ? imdbDetails.cast : imdbMatch?.cast || metadata?.cast || [],
+        imdb_id: resolvedProviderId,
+      };
+    } else if (imdbMatch) {
+      metadata = {
+        ...metadata,
+        name: imdbMatch.title,
+        year: imdbMatch.year || metadata?.year,
+        poster: imdbMatch.poster || metadata?.poster,
+        cast: imdbMatch.cast.length ? imdbMatch.cast : metadata?.cast || [],
+        imdb_id: resolvedProviderId,
+      };
+    }
+  }
+
   if (!local && !game && !metadata && !resolvedProviderId) {
     return NextResponse.json({
       available: false,
@@ -211,6 +280,8 @@ export async function GET(request: NextRequest) {
     }, { status: 404, headers: NO_STORE });
   }
 
+  if (!baseTitle.imdbId && /^tt\d+$/i.test(resolvedProviderId)) baseTitle.imdbId = resolvedProviderId;
+  if (!baseTitle.tmdbId && /^\d{1,12}$/.test(tmdbId)) baseTitle.tmdbId = tmdbId;
   const detail = projectDetails(baseTitle, metadata);
   return NextResponse.json({
     available: true,

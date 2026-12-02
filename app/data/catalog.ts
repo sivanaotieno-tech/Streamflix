@@ -16,6 +16,9 @@ export type CatalogTitle = {
   source: string;
   poster: string | null;
   imdbId?: string;
+  tmdbId?: string | number;
+  animeId?: string | number;
+  franchise?: "marvel" | "dc";
 };
 
 const handCuratedCatalog: CatalogTitle[] = [
@@ -51,7 +54,7 @@ const handCuratedCatalog: CatalogTitle[] = [
   {id:"a-fullmetal",title:"Fullmetal Alchemist: Brotherhood",overview:"Two brothers search for the Philosopher's Stone after an alchemical experiment changes their lives.",year:"2009",rating:9.1,type:"anime",genres:["Anime","Adventure","Drama","Fantasy"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:null},
   {id:"a-haikyuu",title:"Haikyu!!",overview:"A short but determined volleyball player works to become a great athlete with his high-school team.",year:"2014",rating:8.7,type:"anime",genres:["Anime","Sport","Comedy"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:null},
   {id:"a-spyfamily",title:"Spy x Family",overview:"A spy, an assassin and a telepath form a pretend family while hiding their secrets from one another.",year:"2022",rating:8.3,type:"anime",genres:["Anime","Comedy","Action","Family"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:null},
-  {id:"a-demon",title:"Demon Slayer",overview:"A young swordsman joins a dangerous fight against demons while seeking a cure for his sister.",year:"2019",rating:8.6,type:"anime",genres:["Anime","Action","Fantasy"],country:["Japan"],ageRating:"TV-14",source:"Streamivio Library",poster:null}
+  {id:"a-demon",imdbId:"tt9335498",title:"Demon Slayer: Kimetsu no Yaiba",overview:"A young swordsman joins a dangerous fight against demons while seeking a cure for his sister.",year:"2019",rating:8.5,type:"anime",genres:["Anime","Action","Fantasy"],country:["Japan"],ageRating:"TV-14",source:"IMDb Top Charts",poster:"https://m.media-amazon.com/images/M/MV5BMWU1OGEwNmQtNGM3MS00YTYyLThmYmMtN2FjYzQzNzNmNTE0XkEyXkFqcGc@._V1_.jpg"}
  ];
 
 
@@ -60,8 +63,26 @@ const curatedCatalog = Array.from(
   new Map([...handCuratedCatalog, ...expandedCatalog, ...imdbPhpCatalog, ...imdbPhpEnrichedCatalog].map((item) => [catalogKey(item), item])).values(),
 );
 const curatedKeys = new Set(curatedCatalog.map(catalogKey));
+const imdbMetadataByTitle = new Map(
+  [...imdbCatalog, ...imdbPhpCatalog, ...imdbPhpEnrichedCatalog]
+    .map((item) => [catalogKey(item), item] as const),
+);
+
+const franchiseForTitle = (title: string): CatalogTitle["franchise"] => {
+  if (/\b(?:marvel|avengers|spider-man|x-men|deadpool|iron man|captain america|thor|doctor strange|guardians of the galaxy|black panther|ant-man|fantastic four|wolverine)\b/i.test(title)) return "marvel";
+  if (/dc comics|batman|superman|wonder woman|aquaman|justice league|joker|shazam|the flash|peacemaker|blue beetle|creature commandos|harley quinn|titans|watchmen|sandman|doom patrol|arrow|gotham|green lantern|suicide squad|man of steel|birds of prey|black adam|teen titans|young justice/i.test(title)) return "dc";
+  return undefined;
+};
 
 export const catalog: CatalogTitle[] = [
   ...curatedCatalog,
   ...imdbCatalog.filter((item) => !curatedKeys.has(catalogKey(item))),
-];
+].map((item) => {
+  const imdbMetadata = imdbMetadataByTitle.get(catalogKey(item));
+  const enriched = {
+    ...item,
+    imdbId: item.imdbId || imdbMetadata?.imdbId,
+    poster: item.poster || imdbMetadata?.poster || null,
+  };
+  return enriched.franchise ? enriched : { ...enriched, franchise: franchiseForTitle(enriched.title) };
+});
