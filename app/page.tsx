@@ -1008,7 +1008,7 @@ export default function Home(){
         <button type="button" onClick={()=>{setPlaybackUrl("");setPlaybackError("");}} className="ml-4 flex shrink-0 items-center gap-2 rounded bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20"><X className="h-4 w-4"/>Back to details</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
-        {playbackFormat==="bingeapi"?<div className="h-full w-full overflow-y-auto p-2 sm:p-4"><BingePlayer title={String(selected.title||selected.name||"Now playing")} id={bingeApiId} kind={isTvItem(selected)?"tv":"movie"} distributionAuthorized={Boolean(bingeApiId)} kidsAllowed={isKidsSafe(selected)} season={Math.max(1,Number(season)||1)} episode={Math.max(1,Number(episode)||1)} onFallback={()=>{
+        {playbackFormat==="bingeapi"?<div className="h-full w-full overflow-y-auto p-2 sm:p-4"><BingePlayer title={String(selected.title||selected.name||"Now playing")} id={bingeApiId} kind={isTvItem(selected)?"tv":"movie"} playbackEnabled={Boolean(bingeApiId)} kidsAllowed={isKidsSafe(selected)} season={Math.max(1,Number(season)||1)} episode={Math.max(1,Number(episode)||1)} onFallback={()=>{
           if(!/^tt\\d{5,12}$/i.test(bingeApiId))return;
           const tv=isTvItem(selected);
           const episodePath=tv?`/${Math.max(1,Number(season)||1)}/${Math.max(1,Number(episode)||1)}`:"";
