@@ -118,23 +118,28 @@ Streamivio's separate direct-media path returns only HTTPS MP4 or HLS (.m3u8) UR
 
 Only publish media that Streamivio owns or has a written licence to distribute in each intended territory. Do not assume that a title's IMDb listing, poster, metadata, public URL, fan upload or GitHub repository grants those rights. Keep contracts, licence scope, territory, term, permitted devices and takedown contacts on file.
 
-## Streamivio Music and Spotify
+## Streamivio Music
 
-The `/music` page combines two public-catalogue search sources:
-- **Spotify Web API:** track, album, artist and playlist search using the Client Credentials flow.
-- **SpotifyScraper:** the Python `spotifyscraper` package reads public Spotify web-player metadata and searches public tracks, albums, artists and playlists without API credentials. Its endpoint is `GET /music-scrape?q=...` on the Python service.
+The `/music` page combines three playback and discovery paths without Spotify developer API credentials:
 
-The page merges and deduplicates both result sets. If either source is unavailable, results from the other source can still appear. SpotifyScraper is an unofficial read-only metadata library; it does not provide full-song downloads or bypass DRM. Both sources link to Spotify, and supported items use Spotify's official embedded player. Streamivio does not download or host Spotify audio.
+1. **Public catalogue search:** the Python service uses SpotAPI to search Spotify's public tracks, albums, artists and playlists. This is unofficial metadata access and may need maintenance if Spotify changes its web-player endpoints.
+2. **Full playback:** selected tracks, albums and playlists open in Spotify's official embedded player. The listener may need to sign in to Spotify, and playback availability is controlled by Spotify.
+3. **Desktop controls:** an optional Windows companion sends standard Previous, Play/Pause and Next media-key commands to the active Windows media session. It does not need Spotify cookies or API credentials and can control Spotify when Spotify is the active media player.
 
-For the Web API source, create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and add these server-side variables in Vercel Project Settings → Environment Variables:
-- `SPOTIFY_CLIENT_ID`
-- `SPOTIFY_CLIENT_SECRET`
+### Windows desktop controller
 
-Keep both values server-side; never use `NEXT_PUBLIC_` for the client secret and never commit real credentials. The scraper source is installed through `pymoviedb-service/requirements.txt` and does not need those credentials. Neither source accesses a user's private library or account; personal playlists require a separate user-consent OAuth flow. Spotify's public web endpoints can change, so scraper availability is best-effort.
+On the Windows PC that is running the browser:
 
-The playback API returns only HTTPS MP4 or HLS (.m3u8) URLs explicitly configured in the Streamivio catalogue or returned by the owner-controlled `STREAMIVIO_RESOLVER_URL`. It does not scrape, extract, proxy or embed third-party streaming providers. A configured URL is not proof of playback: media-host CORS, codecs, access controls and browser support still need testing.
+```powershell
+cd music-controller
+py -3 music_controller.py
+```
 
-Only publish media that Streamivio owns or has a written licence to distribute in each intended territory. Do not assume that a title's IMDb listing, poster, metadata, public URL, fan upload or GitHub repository grants those rights. Keep contracts, licence scope, territory, term, permitted devices and takedown contacts on file.
+Or double-click `music-controller/start-controller.bat`. Keep its terminal window open while using the controls on Streamivio. The companion listens only on `127.0.0.1:8765`; it is not exposed as a public server. If Windows Firewall prompts, do not allow public-network access. Use the controls from the Streamivio production domain or local development origin. The browser and companion must run on the same PC.
+
+The Python API installs `spotapi` from `pymoviedb-service/requirements.txt`. No `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, Spotify session cookie or private account data is required for public catalogue search. The local controller uses only Python's standard library.
+
+SpotAPI is unofficial and its public search is best-effort. Spotify embeds provide the audio; Streamivio does not download, decrypt, proxy or host Spotify audio. Respect Spotify's terms and applicable rights.
 
 ## Games and third-party source projects
 
