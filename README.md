@@ -112,6 +112,22 @@ The local API listens on `http://127.0.0.1:8001` by default. See [the Python API
 
 ## Playback and content rights
 
+The website supports BingeAPI as an external iframe player for movie and TV titles. BingeAPI accepts IMDb IDs or numeric TMDB IDs; TV embeds use the show ID plus season and episode numbers. The BingeAPI iframe handles its own source selection, episode browser, subtitles and playback controls. The Streamivio API can resolve IMDb IDs from title metadata when a title record does not already contain one. A player being available does not verify Streamivio's distribution rights or guarantee that a particular title has a working source. Confirm the third-party provider's terms and the rights to every title before publishing or monetising playback.
+
+Streamivio's separate direct-media path returns only HTTPS MP4 or HLS (.m3u8) URLs explicitly configured in the Streamivio catalogue or returned by the owner-controlled `STREAMIVIO_RESOLVER_URL`. A configured URL is not proof of playback: media-host CORS, codecs, access controls and browser support still need testing.
+
+Only publish media that Streamivio owns or has a written licence to distribute in each intended territory. Do not assume that a title's IMDb listing, poster, metadata, public URL, fan upload or GitHub repository grants those rights. Keep contracts, licence scope, territory, term, permitted devices and takedown contacts on file.
+
+## Streamivio Music and Spotify
+
+The `/music` page searches Spotify's public catalogue for tracks, albums, artists and playlists, then uses Spotify's official embedded player where available. It does not download or host Spotify audio. Spotify artwork is displayed in its original aspect ratio and results link back to Spotify.
+
+Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and add these server-side variables in Vercel Project Settings → Environment Variables:
+- `SPOTIFY_CLIENT_ID`
+- `SPOTIFY_CLIENT_SECRET`
+
+Keep both values server-side; never use `NEXT_PUBLIC_` for the client secret and never commit real credentials. The current search integration uses Spotify's Client Credentials flow for public catalogue search. It does not access a user's private library or account. Add a separate user-consent OAuth flow only if Streamivio later needs personal playlists or account controls.
+
 The playback API returns only HTTPS MP4 or HLS (.m3u8) URLs explicitly configured in the Streamivio catalogue or returned by the owner-controlled `STREAMIVIO_RESOLVER_URL`. It does not scrape, extract, proxy or embed third-party streaming providers. A configured URL is not proof of playback: media-host CORS, codecs, access controls and browser support still need testing.
 
 Only publish media that Streamivio owns or has a written licence to distribute in each intended territory. Do not assume that a title's IMDb listing, poster, metadata, public URL, fan upload or GitHub repository grants those rights. Keep contracts, licence scope, territory, term, permitted devices and takedown contacts on file.
