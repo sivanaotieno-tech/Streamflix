@@ -1,3 +1,5 @@
+import asyncio
+import dataclasses
 import json
 import os
 import re
@@ -8,11 +10,11 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 from requests.exceptions import RequestException
+from spotapi import Public
 
 from catalog import CatalogUnavailable, fetch_titles, get_catalog, get_categories, get_featured, get_genres, normalize
-from spotify_scraper import SpotifyClient
 
-IMDB_ID_PATTERN = re.compile(r"^tt\d+$")
+IMDB_ID_PATTERN = re.compile(r"^tt\\d+$")
 IMDB_TYPES = {"movie", "tv"}
 IMDB_GENRES = {
     "action", "adventure", "animation", "biography", "comedy", "crime",
@@ -36,6 +38,70 @@ def describe_video_url(stream_url):
     else:
         fmt = "external"
     return {"stream_url": stream_url.strip(), "format": fmt, "delivery": "external-provider"}
+
+
+def _plain(value):
+    if dataclasses.is_dataclass(value):
+        return dataclasses.asdict(value)
+    if isinstance(value, dict):
+        return value
+    if hasattr(value, "model_dump"):
+        return value.model_dump()
+    if hasattr(value, "__dict__"):
+        return vars(value)
+    return {}
+
+
+def _spotify_result(item, kind):
+    raw = _plain(item)
+    item_id = raw.get("id") or getattr(item, "id", None)
+    name = raw.get("name") or getattr(item, "name", None)
+    uri = raw.get("uri") or getattr(item, "uri", None)
+    if not item_id and isinstance(uri, str):
+        item_id = uri.rsplit(":", 1)[-1]
+    if not item_id or not name:
+        return None
+
+    artists_raw = raw.get("artists") or getattr(item, "artists", ()) or ()
+    artists = []
+    for artist in artists_raw:
+        artist_data = _plain(artist)
+        artist_name = artist_data.get("name") or getattr(artist, "name", None)
+        if artist_name:
+            artists.append(str(artist_name))
+
+    album = _plain(raw.get("album") or getattr(item, "album", None))
+    images = raw.get("images") or album.get("images") or ()
+    image = ""
+    if images:
+        first = _plain(images[0])
+        image = first.get("url") or first.get("src") or ""
+        if not image and isinstance(images[0], str):
+            image = images[0]
+
+    spotify_url = "https://open.spotify.com/" + kind + "/" + str(item_id)
+    embed_url = "https://open.spotify.com/embed/" + kind + "/" + str(item_id) if kind in {"track", "album", "playlist"} else ""
+    return {
+        "id": str(item_id),
+        "type": kind,
+        "name": str(name),
+        "artists": artists,
+        "image": str(image),
+        "spotifyUrl": spotify_url,
+        "embedUrl": embed_url,
+    }
+
+
+def search_spotify(query, types):
+    hits = asyncio.run(Public.search(query, types=types, limit=8))
+    results = []
+    for kind in types:
+        collection = getattr(hits, kind + "s", ()) or ()
+        for item in collection:
+            mapped = _spotify_result(item, kind)
+            if mapped:
+                results.append(mapped)
+    return results
 
 
 class MetadataHandler(BaseHTTPRequestHandler):
@@ -62,71 +128,32 @@ class MetadataHandler(BaseHTTPRequestHandler):
             allowed_types = {"track", "album", "artist", "playlist"}
             types = tuple(value for value in requested_types.split(",") if value in allowed_types)
             if len(q) < 2:
-                self.send_json(HTTPStatus.OK, {"results": [], "source": "SpotifyScraper"})
+                self.send_json(HTTPStatus.OK, {"results": [], "source": "SpotAPI"})
                 return
             if not types:
-                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Choose a valid Spotify category"})
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Choose a valid music category"})
                 return
             try:
-                with SpotifyClient() as client:
-                    matches = client.search(q, types=types, limit=8)
-                results = []
-                for kind in types:
-                    collection = getattr(matches, kind + "s", []) or []
-                    for item in collection:
-                        raw = item.to_dict() if hasattr(item, "to_dict") else {}
-                        item_id = raw.get("id") or getattr(item, "id", None)
-                        name = raw.get("name") or getattr(item, "name", None)
-                        if not item_id or not name:
-                            continue
-                        artists = raw.get("artists") or []
-                        artist_names = [
-                            artist.get("name") if isinstance(artist, dict) else getattr(artist, "name", "")
-                            for artist in artists
-                        ]
-                        album = raw.get("album") or {}
-                        images = raw.get("images") or (album.get("images", []) if isinstance(album, dict) else [])
-                        image = ""
-                        if isinstance(images, list) and images:
-                            first_image = images[0]
-                            image = first_image.get("url", "") if isinstance(first_image, dict) else str(first_image)
-                        elif isinstance(raw.get("image"), str):
-                            image = raw.get("image")
-                        spotify_url = "https://open.spotify.com/" + kind + "/" + str(item_id)
-                        results.append({
-                            "id": str(item_id),
-                            "type": kind,
-                            "name": str(name),
-                            "artists": [str(value) for value in artist_names if value],
-                            "image": image,
-                            "spotifyUrl": spotify_url,
-                            "embedUrl": "https://open.spotify.com/embed/" + kind + "/" + str(item_id) if kind in {"track", "album", "playlist"} else "",
-                            "previewUrl": raw.get("preview_url") or raw.get("previewUrl") or "",
-                            "source": "scraper",
-                        })
-                self.send_json(HTTPStatus.OK, {"results": results, "source": "SpotifyScraper"})
+                results = search_spotify(q, types)
+                self.send_json(HTTPStatus.OK, {"results": results, "source": "SpotAPI"})
                 return
             except Exception as error:
-                print(f"Spotify scraper failed: {error}", file=sys.stderr, flush=True)
-                self.send_json(HTTPStatus.BAD_GATEWAY, {"results": [], "source": "SpotifyScraper", "error": "Spotify's public music data could not be fetched right now"})
+                print(f"SpotAPI search failed: {error}", file=sys.stderr, flush=True)
+                self.send_json(HTTPStatus.BAD_GATEWAY, {"results": [], "source": "SpotAPI", "error": "Spotify's public catalogue is temporarily unavailable. Please try again."})
                 return
         try:
             if path == "/catalog":
                 self.send_json(HTTPStatus.OK, get_catalog(query))
                 return
-
             if path == "/categories":
                 self.send_json(HTTPStatus.OK, get_categories())
                 return
-
             if path == "/genres":
                 self.send_json(HTTPStatus.OK, get_genres())
                 return
-
             if path == "/featured":
                 self.send_json(HTTPStatus.OK, get_featured())
                 return
-
             if path == "/playback":
                 title_id = query.get("id", [""])[0].strip()
                 if not title_id:
@@ -154,7 +181,6 @@ class MetadataHandler(BaseHTTPRequestHandler):
                     "source": title.get("video_source") or "configured-authorized-source",
                 })
                 return
-
             if path == "/search":
                 self.send_json(HTTPStatus.GONE, {
                     "result_count": 0,
@@ -162,7 +188,6 @@ class MetadataHandler(BaseHTTPRequestHandler):
                     "error": "External IMDb search is disabled until Streamivio has a commercial metadata licence.",
                 })
                 return
-
             if path == "/popular":
                 title_type = query.get("type", ["movie"])[0].strip().lower()
                 genre = query.get("genre", [""])[0].strip().lower()
@@ -172,7 +197,6 @@ class MetadataHandler(BaseHTTPRequestHandler):
                 if genre and genre not in IMDB_GENRES:
                     self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Unsupported IMDb genre"})
                     return
-                # Popular shelves must remain available when an external metadata provider is down.
                 data = get_catalog({
                     "type": [title_type],
                     "genre": [genre] if genre else [""],
@@ -186,7 +210,6 @@ class MetadataHandler(BaseHTTPRequestHandler):
                     "source": "Streamivio Library",
                 })
                 return
-
             if path == "/title":
                 title_id = query.get("id", [""])[0].strip()
                 local = next((row for row in fetch_titles() if row.get("id") == title_id), None)
