@@ -120,13 +120,17 @@ Only publish media that Streamivio owns or has a written licence to distribute i
 
 ## Streamivio Music and Spotify
 
-The `/music` page searches Spotify's public catalogue for tracks, albums, artists and playlists, then uses Spotify's official embedded player where available. It does not download or host Spotify audio. Spotify artwork is displayed in its original aspect ratio and results link back to Spotify.
+The `/music` page combines two public-catalogue search sources:
+- **Spotify Web API:** track, album, artist and playlist search using the Client Credentials flow.
+- **SpotifyScraper:** the Python `spotifyscraper` package reads public Spotify web-player metadata and searches public tracks, albums, artists and playlists without API credentials. Its endpoint is `GET /music-scrape?q=...` on the Python service.
 
-Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and add these server-side variables in Vercel Project Settings → Environment Variables:
+The page merges and deduplicates both result sets. If either source is unavailable, results from the other source can still appear. SpotifyScraper is an unofficial read-only metadata library; it does not provide full-song downloads or bypass DRM. Both sources link to Spotify, and supported items use Spotify's official embedded player. Streamivio does not download or host Spotify audio.
+
+For the Web API source, create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and add these server-side variables in Vercel Project Settings → Environment Variables:
 - `SPOTIFY_CLIENT_ID`
 - `SPOTIFY_CLIENT_SECRET`
 
-Keep both values server-side; never use `NEXT_PUBLIC_` for the client secret and never commit real credentials. The current search integration uses Spotify's Client Credentials flow for public catalogue search. It does not access a user's private library or account. Add a separate user-consent OAuth flow only if Streamivio later needs personal playlists or account controls.
+Keep both values server-side; never use `NEXT_PUBLIC_` for the client secret and never commit real credentials. The scraper source is installed through `pymoviedb-service/requirements.txt` and does not need those credentials. Neither source accesses a user's private library or account; personal playlists require a separate user-consent OAuth flow. Spotify's public web endpoints can change, so scraper availability is best-effort.
 
 The playback API returns only HTTPS MP4 or HLS (.m3u8) URLs explicitly configured in the Streamivio catalogue or returned by the owner-controlled `STREAMIVIO_RESOLVER_URL`. It does not scrape, extract, proxy or embed third-party streaming providers. A configured URL is not proof of playback: media-host CORS, codecs, access controls and browser support still need testing.
 
