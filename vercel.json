@@ -20,7 +20,7 @@
   },
   "rewrites": [
     {
-      "source": "/(health|search|popular|title|catalog|categories|genres|featured|playback)",
+      "source": "/(health|search|popular|title|catalog|categories|genres|featured|playback|music-scrape)",
       "destination": {
         "service": "pymoviedb-service"
       }
