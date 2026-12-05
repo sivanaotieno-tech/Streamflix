@@ -5,7 +5,7 @@ type StreamivioLogoProps={className?:string;style?:CSSProperties};
 export function StreamivioLogo({className="",style}:StreamivioLogoProps){
   return (
     <span
-      className={`inline-flex select-none items-center whitespace-nowrap font-black uppercase leading-none tracking-[-0.075em] ${className}`}
+      className={`inline-flex select-none items-center whitespace-nowrap font-black uppercase leading-none tracking-[-0.035em] ${className}`}
       style={style}
       aria-label="Streamivio"
     >

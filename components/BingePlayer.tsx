@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ACTIVE_PROFILE_KEY, FAMILY_PROFILES_KEY } from "@/lib/family-profiles";
 
 type Props = {
   title: string;
@@ -9,14 +10,34 @@ type Props = {
   distributionAuthorized: boolean;
   season?: number;
   episode?: number;
+  onFallback?: () => void;
+  kidsAllowed?: boolean;
 };
 
 /** BingeAPI iframe wrapper. The caller must receive server-side playback approval first. */
-export default function BingePlayer({ title, id, kind, distributionAuthorized, season = 1, episode = 1 }: Props) {
+export default function BingePlayer({ title, id, kind, distributionAuthorized, season = 1, episode = 1, onFallback, kidsAllowed = false }: Props) {
   const [error, setError] = useState("");
+  const [profileReady, setProfileReady] = useState(false);
+  const [kidsProfile, setKidsProfile] = useState(false);
   const normalizedId = id.trim().replace(/^imdb[-_:]/i, "");
   const validId = /^tt\d{5,12}$/i.test(normalizedId) || /^\d{1,12}$/.test(normalizedId);
   const validEpisode = Number.isInteger(season) && season >= 1 && Number.isInteger(episode) && episode >= 1;
+
+  useEffect(() => {
+    try {
+      const activeId = localStorage.getItem(ACTIVE_PROFILE_KEY) || "adult";
+      const profiles = JSON.parse(localStorage.getItem(FAMILY_PROFILES_KEY) || "[]");
+      setKidsProfile(Array.isArray(profiles) && profiles.some((profile: unknown) =>
+        profile !== null && typeof profile === "object" && "id" in profile && profile.id === activeId && "kids" in profile && profile.kids === true
+      ));
+    } catch (profileError) {
+      console.error("Family profile could not be checked for embedded playback", profileError);
+      setKidsProfile(true);
+      setError("Family profile settings could not be read; embedded playback is blocked for safety.");
+    } finally {
+      setProfileReady(true);
+    }
+  }, []);
 
   const src = useMemo(() => {
     if (!distributionAuthorized || !validId || (kind === "tv" && !validEpisode)) return "";
@@ -54,6 +75,12 @@ export default function BingePlayer({ title, id, kind, distributionAuthorized, s
   if (!distributionAuthorized) {
     return <div className="flex aspect-video items-center justify-center rounded-2xl border border-white/10 bg-black p-6 text-center text-sm text-zinc-400">Playback is available only after Streamivio verifies distribution approval for this title.</div>;
   }
+  if (!profileReady) {
+    return <div role="status" className="flex aspect-video items-center justify-center rounded-2xl border border-white/10 bg-black p-6 text-sm text-zinc-400">Checking family profile settings…</div>;
+  }
+  if (kidsProfile && !kidsAllowed) {
+    return <div role="alert" className="flex aspect-video items-center justify-center rounded-2xl border border-amber-500/20 bg-black p-6 text-center text-sm text-amber-200">This title is not available in the kids profile.</div>;
+  }
   if (!validId || (kind === "tv" && !validEpisode)) {
     return <div role="alert" className="rounded-xl bg-red-950/40 p-4 text-sm text-red-200">A valid IMDb ID and episode selection are required for BingeAPI.</div>;
   }
@@ -80,7 +107,10 @@ export default function BingePlayer({ title, id, kind, distributionAuthorized, s
           />
         )}
       </div>
-      <p className="mt-2 text-xs text-zinc-500">BingeAPI player • Episode browsing, subtitles, quality and fullscreen are provided inside the player.</p>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <p className="text-xs text-zinc-500">BingeAPI player • Episode browsing, subtitles, quality and fullscreen are provided inside the player.</p>
+        {onFallback&&<button type="button" onClick={onFallback} className="shrink-0 rounded-md border border-white/15 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10">Blank screen? Try Vidsrc</button>}
+      </div>
     </section>
   );
 }

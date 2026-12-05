@@ -26,6 +26,9 @@ export type ImdbTitleMetadata = {
   type?: string;
   year?: string;
   poster?: string;
+  background?: string;
+  backdrop?: string;
+  logo?: string;
   description?: string;
   imdbRating?: string | number;
   genre?: string[];
@@ -34,6 +37,13 @@ export type ImdbTitleMetadata = {
   runtime?: string;
   country?: string;
   awards?: string;
+  videos?: ImdbEpisode[];
+};
+
+export type ImdbEpisode = {
+  season: number;
+  episode: number;
+  title: string;
 };
 
 const normalize = (value: unknown) =>
@@ -119,7 +129,23 @@ export async function getImdbMetadata(imdbId: string, type: string): Promise<Imd
     if (!meta || typeof meta !== "object") return null;
     const result = meta as ImdbTitleMetadata;
     const resultId = result.imdb_id || result.id;
-    return resultId && resultId.toLowerCase() !== imdbId.toLowerCase() ? null : result;
+    if (resultId && resultId.toLowerCase() !== imdbId.toLowerCase()) return null;
+    const videos = Array.isArray(result.videos)
+      ? result.videos.flatMap((video) => {
+          if (!video || typeof video !== "object") return [];
+          const record = video as Record<string, unknown>;
+          const season = Number(record.season);
+          const episode = Number(record.episode ?? record.number);
+          if (!Number.isSafeInteger(season) || season < 1 || !Number.isSafeInteger(episode) || episode < 1) return [];
+          const title = typeof record.title === "string"
+            ? record.title
+            : typeof record.name === "string"
+              ? record.name
+              : "";
+          return [{ season, episode, title }];
+        }).slice(0, 2000)
+      : [];
+    return { ...result, videos };
   } catch (error) {
     console.error("Streamivio IMDb details lookup failed:", error);
     return null;

@@ -18,7 +18,7 @@ export function OpeningScreen({ onEnter }: { onEnter: () => void }) {
         <div className="opening-mark mb-9 flex h-20 w-20 items-center justify-center rounded-[1.7rem] border border-[#35a8f5]/25 bg-[#35a8f5]/10 shadow-[0_0_70px_rgba(53,168,245,.18)]">
           <Play className="ml-1 h-9 w-9 fill-[#35a8f5] text-[#35a8f5]" />
         </div>
-        <StreamivioLogo className="text-5xl sm:text-7xl md:text-8xl" />
+        <StreamivioLogo className="text-3xl sm:text-4xl md:text-5xl" />
         <p className="mt-7 max-w-2xl text-base leading-7 text-slate-300 sm:text-xl sm:leading-8">
           Stories worth discovering. Movies, series, anime and more — all in one place.
         </p>

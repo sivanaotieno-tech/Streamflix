@@ -81,8 +81,6 @@ const POSTER_IMDB_IDS: Record<string, string> = {
   "the great british bake off":"tt1877368","planet earth":"tt0795176","the blue planet":"tt0296310"
 };
 
-const posterForImdb = (id: string) => `https://api.streamx.qzz.io/img/poster/large/${id}/img`;
-
 const mergedCatalog = new Map<string, CatalogTitle>();
 for (const item of [...handCuratedCatalog, ...expandedCatalog, ...editorialCatalog]) {
   const key = catalogKey(item);
@@ -99,7 +97,7 @@ for (const item of [...handCuratedCatalog, ...expandedCatalog, ...editorialCatal
 const curatedCatalog = Array.from(mergedCatalog.values()).map((item) => {
   const posterKey = `${item.title.trim().toLowerCase()}::${item.year}`;
   const imdbId = item.imdbId || POSTER_IMDB_IDS[posterKey] || POSTER_IMDB_IDS[item.title.trim().toLowerCase()];
-  return { ...item, imdbId, poster: item.poster || (imdbId ? posterForImdb(imdbId) : null) };
+  return { ...item, imdbId };
 });
 
 export const catalog: CatalogTitle[] = curatedCatalog;

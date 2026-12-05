@@ -119,6 +119,46 @@ function dedupeMediaResults(items:SearchRecord[]){
   });
 }
 
+function mergeLibraryMetadata(libraryRows:SearchRecord[], metadataRows:SearchRecord[]){
+  const merged=[...libraryRows];
+  for(const metadata of metadataRows){
+    const metadataId=String(metadata.imdb_id||metadata.imdbId||"").toLowerCase();
+    const metadataTitle=compact(metadata.title||metadata.name);
+    const metadataType=String(metadata.type||"").toLowerCase();
+    const matchIndex=merged.findIndex(row=>{
+      const rowId=String(row.imdb_id||row.imdbId||"").toLowerCase();
+      if(metadataId&&rowId===metadataId)return true;
+      const rowType=String(row.type||row.media_type||"").toLowerCase();
+      return rowType===metadataType&&compact(row.title||row.name)===metadataTitle;
+    });
+
+    if(matchIndex<0){
+      merged.push({...metadata,source:"Streamivio Library"});
+      continue;
+    }
+
+    const local=merged[matchIndex];
+    const localRating=numberOrUndefined(local.rating);
+    merged[matchIndex]={
+      ...metadata,
+      ...local,
+      overview:local.overview||metadata.overview||"",
+      description:local.description||metadata.description||metadata.overview||"",
+      poster:local.poster||local.poster_url||metadata.poster||metadata.poster_url||null,
+      poster_url:local.poster_url||local.poster||metadata.poster_url||metadata.poster||null,
+      backdrop:local.backdrop||metadata.backdrop||null,
+      background:local.background||metadata.background||metadata.backdrop||null,
+      year:local.year||metadata.year||"",
+      rating:localRating&&localRating>0?localRating:numberOrUndefined(metadata.rating)||0,
+      genres:textList(local.genres).length?local.genres:metadata.genres||[],
+      imdb_id:local.imdb_id||metadata.imdb_id||metadata.imdbId||null,
+      imdbId:local.imdbId||metadata.imdbId||metadata.imdb_id||null,
+      source:"Streamivio Library",
+    };
+  }
+  return merged;
+}
+
 function countryMatches(item:SearchRecord,query:string){
   const wanted=compact(query);
   const usAliases=["us","usa","unitedstates","unitedstatesofamerica"];
@@ -174,8 +214,7 @@ export async function GET(request:NextRequest){
   const metadataApiBase=(process.env.STREAMIVIO_API_URL||process.env.NEXT_PUBLIC_STREAMIVIO_API_URL||"https://api.streamx.qzz.io").replace(/\/+$/, "");
   if(rawQuery&&!popular&&scope!=="games"&&metadataApiBase&&process.env.STREAMIVIO_METADATA_SEARCH_ENABLED!=="false"){
     const kinds=scope==="movies"?["movie"]:scope==="tv"?["series"]:scope==="anime"?["anime"]:scope==="all"?["movie","series","anime"]:[];
-    const remoteRows:SearchRecord[]=[];
-    const requests=await Promise.all(kinds.map(async kind=>{
+    const metadataBatches=await Promise.all(kinds.map(async kind=>{
       try{
         const endpoint=new URL(kind==="anime"?"/anime/search":"/search",metadataApiBase);
         endpoint.searchParams.set("q",rawQuery);
@@ -184,7 +223,7 @@ export async function GET(request:NextRequest){
           endpoint.searchParams.set("skip",String(offset));
         }
         const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(8000)});
-        if(!response.ok)throw new Error("Metadata request failed");
+        if(!response.ok)throw new Error("Library metadata request failed with HTTP "+response.status);
         const payload=await response.json();
         const values=Array.isArray(payload)?payload:Array.isArray(payload.results)?payload.results:Array.isArray(payload.metas)?payload.metas:Array.isArray(payload.data)?payload.data:Array.isArray(payload.items)?payload.items:[];
         return values.map((entry:SearchRecord)=>{
@@ -192,21 +231,26 @@ export async function GET(request:NextRequest){
           const images=entry.images||{};
           const poster=entry.poster_url||entry.poster||images.poster?.medium||images.poster?.large||entry.image||null;
           const rawId=String(entry.imdb_id||entry.imdbId||entry.imdbID||entry.id||"");
-          const rowType=kind==="movie"?"movie":kind==="anime"?"anime":kind==="documentary"?"documentary":"tv";
+          const rowType=kind==="movie"?"movie":kind==="anime"?"anime":"tv";
           const imdbId=String(entry.imdb_id||entry.imdbId||entry.imdbID||(/^tt\d+$/i.test(rawId)?rawId:""))||null;
           const tmdbId=entry.tmdb_id??entry.tmdbId??entry.tmdbID??null;
-          return {...entry,id:rawId||title,title,name:title,overview:entry.overview||entry.description||entry.plot||"",description:entry.description||entry.overview||entry.plot||"",poster,poster_url:poster,year:entry.year||entry.releaseYear||"",rating:numberOrUndefined(entry.rating??entry.imdbRating),genres:textList(entry.genres),type:rowType,imdb_id:imdbId,imdbId,tmdb_id:tmdbId,tmdbId,source:"StreamX Metadata",playback_available:false};
+          return {
+            ...entry,id:rawId||title,title,name:title,
+            overview:entry.overview||entry.description||entry.plot||"",
+            description:entry.description||entry.overview||entry.plot||"",
+            poster,poster_url:poster,year:entry.year||entry.releaseYear||"",
+            rating:numberOrUndefined(entry.rating??entry.imdbRating),
+            genres:textList(entry.genres),type:rowType,imdb_id:imdbId,imdbId,
+            tmdb_id:tmdbId,tmdbId,source:"Streamivio Library",playback_available:false
+          };
         }).filter((entry:SearchRecord)=>entry.title);
-      }catch{
-        unavailable.push("StreamX "+kind);
+      }catch(error){
+        unavailable.push("Streamivio Library "+kind+" metadata");
+        console.error("Streamivio library metadata lookup failed:",error);
         return [];
       }
     }));
-    for(const batch of requests)remoteRows.push(...batch);
-    if(remoteRows.length){
-      mediaResults=[...remoteRows,...mediaResults];
-      sources.push("StreamX Metadata");
-    }
+    mediaResults=mergeLibraryMetadata(mediaResults,metadataBatches.flat());
   }
 
   mediaResults=dedupeMediaResults(mediaResults);
@@ -217,7 +261,7 @@ export async function GET(request:NextRequest){
       id:game.id,title:game.title,name:game.title,overview:game.overview,description:game.overview,
       year:game.year,genres:game.genres,platforms:game.platforms,developer:game.developer,
       publisher:game.publisher,contentRating:game.ageRating,ageRating:game.ageRating,
-      poster:null,url:game.officialUrl||null,source:"Local Games Catalog",type:"game"
+      poster:game.poster,url:game.playableUrl,listingUrl:game.listingUrl,source:"Ported 2 Browser",type:"game"
     }));
   }
 
@@ -246,7 +290,7 @@ export async function GET(request:NextRequest){
   combined=combined.filter(filterResult);
 
   if(scope!=="games")sources.push("Streamivio Editorial Catalogue");
-  if(scope==="all"||scope==="games")sources.push("Streamivio Games Catalogue");
+  if(scope==="all"||scope==="games")sources.push("Ported 2 Browser");
 
   if(rawQuery&&!popular){
     if(sort==="title")combined.sort((a,b)=>String(a.title||a.name).localeCompare(String(b.title||b.name)));

@@ -12,7 +12,7 @@ export function LiveClock() {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed left-4 top-4 z-[120] rounded-full border border-white/10 bg-black/55 px-3 py-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm">
+    <div className="pointer-events-none fixed left-4 top-[76px] z-[30] rounded-full border border-white/10 bg-black/55 px-3 py-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm">
       <span className="font-mono text-[10px] font-semibold tracking-[0.18em] text-sky-200 sm:text-xs">
         {now ? new Intl.DateTimeFormat(undefined, {
           hour: "numeric",

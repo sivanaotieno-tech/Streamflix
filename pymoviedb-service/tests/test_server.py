@@ -65,6 +65,9 @@ class MetadataServerTests(unittest.TestCase):
     def test_unknown_title_is_not_found(self):
         self.assertEqual(self.get_error_status("/title?id=not-an-id"), 404)
 
+    def test_streamex_metadata_route_is_not_available(self):
+        self.assertEqual(self.get_error_status("/sources/streamex"), 404)
+
 
 if __name__ == "__main__":
     unittest.main()

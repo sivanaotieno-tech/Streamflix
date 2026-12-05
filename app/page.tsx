@@ -5,6 +5,7 @@ import {Search,Play,Plus,Film,X,LoaderCircle,Home as HomeIcon,Compass,Clapperboa
 import {StreamivioLogo} from "@/components/streamivio-logo";
 import {onAuthStateChanged,signOut as firebaseSignOut} from "firebase/auth";
 import {firebaseAuth} from "@/lib/firebase-client";
+import {ACTIVE_PROFILE_KEY,DEFAULT_PROFILE,FAMILY_PROFILES_KEY,hashParentPin,isKidsSafe,PARENT_PIN_HASH_KEY,progressKeyFor,continueWatchingKeyFor,type FamilyProfile} from "@/lib/family-profiles";
 import {OpeningScreen} from "@/components/opening-screen";
 import {CatalogPosterImage} from "@/components/catalog-poster-image";
 import {CastMemberGallery, type CastMember} from "@/components/title-cast-section";
@@ -17,6 +18,8 @@ type Item={
   overview?:string;
   poster?:string|null;
   backdrop?:string|null;
+  background?:string|null;
+  logo?:string|null;
   rating?:number;
   year?:string;
   source:string;
@@ -33,13 +36,14 @@ type Item={
   genres?:string[];
   country?:string[];
   ageRating?:string|null;
+  age_rating?:string|null;
+  contentRating?:string|null;
   platforms?:string[];
   developer?:string|null;
   publisher?:string|null;
   cast?:string[];
   directors?:string[];
   runtime?:string|null;
-  contentRating?:string|null;
   seasons?:any[];
   season_count?:number;
 };
@@ -57,7 +61,7 @@ const getCanonicalTitleUrl=(item:Item)=>{
   const id=rawId.startsWith("imdb-")?rawId.slice(5):rawId;
   return (isTvItem(item)?"/tv-show/":"/movie/")+encodeURIComponent(id);
 };
-const progressKeyFor=(id:string)=>"streamivio:playback-progress:"+id.toLowerCase();
+type ContinueWatchingEntry={item:Item;seconds:number;duration:number;updatedAt:number};
 type SkipRange={start:number;end:number};
 type EpisodeSkipPoints={intro?:SkipRange;credits?:SkipRange};
 const skipPointsKeyFor=(id:string,season:string,episode:string)=>"streamivio:skip-points:"+[id,season||"0",episode||"0"].join(":").toLowerCase();
@@ -106,7 +110,18 @@ function Row({title,items,onOpen}:{title:string;items:Item[];onOpen:(m:Item)=>vo
   </section>
 }
 
-function DoomsdayCountdown(){const target=new Date("2026-12-18T00:00:00Z").getTime();const [now,setNow]=useState(Date.now());useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);const diff=Math.max(0,target-now);const days=Math.floor(diff/86400000),hours=Math.floor(diff/3600000)%24,mins=Math.floor(diff/60000)%60,secs=Math.floor(diff/1000)%60;return <div className="mt-3"><div className="grid grid-cols-4 gap-2">{[["Days",days],["Hours",hours],["Mins",mins],["Secs",secs]].map(([label,val])=><div key={String(label)} className="rounded-xl bg-white/[.06] px-2 py-2 text-center"><div className="font-mono text-xl font-black text-purple-300 sm:text-2xl">{String(val).padStart(2,"0")}</div><div className="text-[9px] text-zinc-400">{label}</div></div>)}</div><a href="https://www.youtube.com/watch?v=iFl4YeX6jmc" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-zinc-200 hover:text-purple-300">▶ Watch to keep up with Doomsday ↗</a></div>};
+function DoomsdayCountdown(){
+  const target=new Date(2026,11,19,0,0,0).getTime();
+  const [now,setNow]=useState<number|null>(null);
+  useEffect(()=>{
+    setNow(Date.now());
+    const timer=window.setInterval(()=>setNow(Date.now()),1000);
+    return()=>window.clearInterval(timer);
+  },[]);
+  const diff=now===null?0:Math.max(0,target-now);
+  const days=Math.floor(diff/86400000),hours=Math.floor(diff/3600000)%24,mins=Math.floor(diff/60000)%60,secs=Math.floor(diff/1000)%60;
+  return <div className="mt-3"><div className="grid grid-cols-4 gap-2">{[["Days",days],["Hours",hours],["Mins",mins],["Secs",secs]].map(([label,val])=><div key={String(label)} className="rounded-xl bg-white/[.06] px-2 py-2 text-center"><div className="font-mono text-xl font-black text-purple-300 sm:text-2xl">{now===null?"--":String(val).padStart(2,"0")}</div><div className="text-[9px] text-zinc-400">{label}</div></div>)}</div><a href="https://www.youtube.com/watch?v=iFl4YeX6jmc" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-zinc-200 hover:text-purple-300">▶ Watch to keep up with Doomsday ↗</a></div>;
+};
 export default function Home(){
   const[rows,setRows]=useState<Record<string,Item[]>>({});
   const[hero,setHero]=useState<Item|null>(null);
@@ -200,6 +215,193 @@ export default function Home(){
   const [loading,setLoading]=useState(true);
   const [authUser,setAuthUser]=useState<{email:string;displayName?:string|null;photoURL?:string|null}|null>(null);
   const [authStatusLoading,setAuthStatusLoading]=useState(true);
+  const [familyProfiles,setFamilyProfiles]=useState<FamilyProfile[]>([DEFAULT_PROFILE]);
+  const [activeProfile,setActiveProfile]=useState<FamilyProfile>(DEFAULT_PROFILE);
+  const [profilesReady,setProfilesReady]=useState(false);
+  const [profileLoadFailed,setProfileLoadFailed]=useState(false);
+  const [profileModalOpen,setProfileModalOpen]=useState(false);
+  const [newKidsProfileName,setNewKidsProfileName]=useState("");
+  const [parentPinInput,setParentPinInput]=useState("");
+  const [parentPinHash,setParentPinHash]=useState("");
+  const [pendingAdultProfile,setPendingAdultProfile]=useState<FamilyProfile|null>(null);
+  const [profileError,setProfileError]=useState("");
+  const [continueWatching,setContinueWatching]=useState<ContinueWatchingEntry[]>([]);
+  const [progressError,setProgressError]=useState("");
+  const lastProgressUpdateRef=useRef<Record<string,number>>({});
+  const kidsMode=activeProfile.kids||!profilesReady||profileLoadFailed;
+
+  useEffect(()=>{
+    try{
+      const savedProfiles=JSON.parse(localStorage.getItem(FAMILY_PROFILES_KEY)||"[]");
+      const validProfiles:FamilyProfile[]=Array.isArray(savedProfiles)
+        ?savedProfiles.filter((profile):profile is FamilyProfile=>Boolean(profile)&&typeof profile==="object"&&typeof profile.id==="string"&&typeof profile.name==="string"&&typeof profile.kids==="boolean")
+        :[];
+      const nextProfiles=validProfiles.some(profile=>!profile.kids)?validProfiles:[DEFAULT_PROFILE,...validProfiles];
+      const activeId=localStorage.getItem(ACTIVE_PROFILE_KEY);
+      setParentPinHash(localStorage.getItem(PARENT_PIN_HASH_KEY)||"");
+      const nextActive=nextProfiles.find(profile=>profile.id===activeId)||nextProfiles.find(profile=>!profile.kids)||DEFAULT_PROFILE;
+      setFamilyProfiles(nextProfiles);
+      setActiveProfile(nextActive);
+    }catch(error){
+      console.error("Family profiles could not be loaded",error);
+      setProfileLoadFailed(true);
+      setProfileError("Family profiles could not be loaded from this browser.");
+    }finally{
+      setProfilesReady(true);
+    }
+  },[]);
+
+  useEffect(()=>{
+    if(!profilesReady)return;
+    try{
+      const saved=JSON.parse(localStorage.getItem(continueWatchingKeyFor(activeProfile.id))||"[]");
+      setContinueWatching(Array.isArray(saved)?saved.filter((entry):entry is ContinueWatchingEntry=>Boolean(entry)&&typeof entry==="object"&&Boolean(entry.item)&&typeof entry.seconds==="number"):[]);
+      setProgressError("");
+    }catch(error){
+      console.error("Continue Watching progress could not be loaded",error);
+      setContinueWatching([]);
+      setProgressError("Saved playback progress could not be loaded from this browser.");
+    }
+  },[activeProfile.id,profilesReady]);
+
+  const saveContinueEntry=(item:Item,seconds:number,duration:number)=>{
+    const entry:ContinueWatchingEntry={item,seconds:Math.max(0,seconds),duration:Math.max(0,duration),updatedAt:Date.now()};
+    try{
+      const storageKey=continueWatchingKeyFor(activeProfile.id);
+      const saved=JSON.parse(localStorage.getItem(storageKey)||"[]");
+      const previous=Array.isArray(saved)?saved.filter((value):value is ContinueWatchingEntry=>Boolean(value)&&typeof value==="object"&&value.item&&String(value.item.id)!==String(item.id)):[];
+      const next=[entry,...previous].slice(0,20);
+      localStorage.setItem(storageKey,JSON.stringify(next));
+      setContinueWatching(next);
+      setProgressError("");
+    }catch(error){
+      console.error("Continue Watching progress could not be saved",error);
+      setProgressError("Playback progress could not be saved. Check this browser's storage settings.");
+    }
+  };
+
+  const removeContinueEntry=(itemId:string)=>{
+    try{
+      const next=continueWatching.filter(entry=>String(entry.item.id)!==itemId);
+      localStorage.setItem(continueWatchingKeyFor(activeProfile.id),JSON.stringify(next));
+      setContinueWatching(next);
+      setProgressError("");
+    }catch(error){
+      console.error("Completed playback progress could not be cleared",error);
+      setProgressError("Completed playback progress could not be cleared from this browser.");
+    }
+  };
+
+  useEffect(()=>{
+    const video=directVideoRef.current;
+    if(!video||!playerContentId||!selected||(playbackFormat!=="mp4"&&playbackFormat!=="hls"))return;
+    const saveProgress=()=>{
+      const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;
+      const lastSaved=lastProgressUpdateRef.current[playerContentId]||0;
+      if(seconds<=1||seconds-lastSaved>=5){
+        saveContinueEntry(selected,seconds,Number.isFinite(video.duration)?video.duration:0);
+        lastProgressUpdateRef.current[playerContentId]=seconds;
+      }
+    };
+    const clearCompleted=()=>removeContinueEntry(String(selected.id));
+    video.addEventListener("timeupdate",saveProgress);
+    video.addEventListener("pause",saveProgress);
+    video.addEventListener("ended",clearCompleted);
+    return()=>{
+      video.removeEventListener("timeupdate",saveProgress);
+      video.removeEventListener("pause",saveProgress);
+      video.removeEventListener("ended",clearCompleted);
+    };
+  },[playbackUrl,playbackFormat,playerContentId,selected,activeProfile.id]);
+
+  const selectFamilyProfile=(profile:FamilyProfile)=>{
+    try{
+      localStorage.setItem(ACTIVE_PROFILE_KEY,profile.id);
+      setActiveProfile(profile);
+      setProfileModalOpen(false);
+      setPendingAdultProfile(null);
+      setParentPinInput("");
+      setProfileError("");
+      setSelected(null);
+      setPlaybackUrl("");
+      setPlaybackFormat("");
+      setPlayerContentId("");
+    }catch(error){
+      console.error("Family profile could not be selected",error);
+      setProfileError("This browser could not save the selected profile.");
+    }
+  };
+
+  const requestProfileSwitch=(profile:FamilyProfile)=>{
+    setProfileError("");
+    if(activeProfile.kids&&!profile.kids){
+      setPendingAdultProfile(profile);
+      setParentPinInput("");
+      return;
+    }
+    selectFamilyProfile(profile);
+  };
+
+  const verifyParentPin=async(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    if(!pendingAdultProfile)return;
+    try{
+      if(!parentPinHash||await hashParentPin(parentPinInput)!==parentPinHash){
+        setProfileError("That parent PIN is not correct.");
+        return;
+      }
+      selectFamilyProfile(pendingAdultProfile);
+    }catch(error){
+      console.error("Parent PIN could not be verified",error);
+      setProfileError("The parent PIN could not be verified in this browser.");
+    }
+  };
+
+  const createKidsProfile=async(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    const name=newKidsProfileName.trim().slice(0,30);
+    if(!name){
+      setProfileError("Enter a name for the kids profile.");
+      return;
+    }
+    if(!/^\d{4,8}$/.test(parentPinInput)){
+      setProfileError("Set a 4–8 digit parent PIN before creating a kids profile.");
+      return;
+    }
+    let nextPinHash=parentPinHash;
+    try{
+      nextPinHash=await hashParentPin(parentPinInput);
+      if(parentPinHash&&nextPinHash!==parentPinHash){
+        setProfileError("That parent PIN is not correct.");
+        return;
+      }
+    }catch(error){
+      console.error("Parent PIN could not be secured",error);
+      setProfileError("This browser could not secure the parent PIN. Use a current browser over HTTPS.");
+      return;
+    }
+    const profile:FamilyProfile={id:"kid-"+crypto.randomUUID(),name,kids:true};
+    const nextProfiles=[...familyProfiles,profile];
+    try{
+      localStorage.setItem(FAMILY_PROFILES_KEY,JSON.stringify(nextProfiles));
+      localStorage.setItem(ACTIVE_PROFILE_KEY,profile.id);
+      localStorage.setItem(PARENT_PIN_HASH_KEY,nextPinHash);
+      setFamilyProfiles(nextProfiles);
+      setActiveProfile(profile);
+      setParentPinHash(nextPinHash);
+      setNewKidsProfileName("");
+      setParentPinInput("");
+      setProfileError("");
+      setProfileModalOpen(false);
+      setSelected(null);
+      setPlaybackUrl("");
+      setPlaybackFormat("");
+      setPlayerContentId("");
+    }catch(error){
+      console.error("Kids profile could not be created",error);
+      setProfileError("This browser could not save the kids profile.");
+    }
+  };
 
   useEffect(()=>{
     let cancelled=false;
@@ -284,9 +486,33 @@ export default function Home(){
   };
 
   const play=(m:Item)=>{
+    if(kidsMode&&!isKidsSafe(m)){
+      setProfileError("This title is not available in the kids profile.");
+      return;
+    }
     setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");setPlaybackError("");setDetailError("");
     setPlayerContentId("");setResumeSeconds(0);setPendingDirectResume(0);setStartAt("");
   };
+
+  const playAndStart=(m:Item)=>{
+    if(kidsMode&&!isKidsSafe(m)){
+      setProfileError("This title is not available in the kids profile.");
+      return;
+    }
+    setSelected(m);
+    setSeason("");
+    setEpisode("");
+    setPlaybackUrl("");
+    setPlaybackFormat("");
+    setBingeApiId("");
+    setPlaybackError("");
+    setPlayerContentId("");
+    setResumeSeconds(0);
+    setPendingDirectResume(0);
+    setStartAt("");
+    window.setTimeout(()=>void startPlayback(undefined,m),0);
+  };
+
 
   useEffect(()=>{
     if(!selected){
@@ -329,18 +555,23 @@ export default function Home(){
     return()=>controller.abort();
   },[selected]);
 
-  const startPlayback=async(resumeOverride?:number)=>{
-    if(!selected)return;
-    if(isGameItem(selected)){
+  const startPlayback=async(resumeOverride?:number, itemOverride?:Item)=>{
+    const target=itemOverride||selected;
+    if(!target)return;
+    if(kidsMode&&!isKidsSafe(target)){
+      setPlaybackError("This title is not available in the kids profile.");
+      return;
+    }
+    if(isGameItem(target)){
       setPlaybackError("Games are listed for discovery, not streamed in Streamivio. Use the official game page above for platform and purchase information.");
       return;
     }
     setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");
-    const kind:"movie"|"tv"=isTvItem(selected)?"tv":"movie";
-    const resolvedImdbId=String(selected.imdbId||selected.imdb_id||selected.imdbID||titleDetails?.imdbId||titleDetails?.imdb_id||titleDetails?.imdbID||"");
+    const kind:"movie"|"tv"=isTvItem(target)?"tv":"movie";
+    const resolvedImdbId=String(target.imdbId||target.imdb_id||target.imdbID||titleDetails?.imdbId||titleDetails?.imdb_id||titleDetails?.imdbID||"");
     try{
       // Prefer authorized catalog URLs; otherwise ask the server to resolve a known title ID.
-      const playbackParams=new URLSearchParams({id:String(selected.id),title:String(selected.title||selected.name||""),type:String(selected.type||selected.media_type||(isGameItem(selected)?"game":"movie")),imdb_id:resolvedImdbId});
+      const playbackParams=new URLSearchParams({id:String(target.id),title:String(target.title||target.name||""),type:String(target.type||target.media_type||(isGameItem(target)?"game":"movie")),imdb_id:resolvedImdbId});
       if(kind==="tv"&&season.trim()&&episode.trim()){playbackParams.set("season",season);playbackParams.set("episode",episode);}
       if(startAt.trim())playbackParams.set("startAt",startAt.trim());
       const response=await fetch("/api/playback?"+playbackParams.toString(),{cache:"no-store"});
@@ -354,15 +585,26 @@ export default function Home(){
         setPlaybackFormat("bingeapi");
         return;
       }
+      if(response.ok&&data.available&&data.format==="embed"&&typeof data.player_url==="string"){
+        setPlayerContentId("");
+        setPlaybackUrl(data.player_url);
+        setPlaybackFormat("embed");
+        return;
+      }
       if(response.ok&&data.available&&(typeof data.stream_url==="string"||typeof data.player_url==="string")){
-        const directProgressId=String(resolvedImdbId||selected.id);
+        const directProgressId=String(resolvedImdbId||target.id);
         let initialStart=resumeOverride!==undefined?resumeOverride:(startAt.trim()?Number(startAt):0);
         if(!initialStart){
-          try{initialStart=Number(localStorage.getItem(progressKeyFor(directProgressId))||0);}catch{initialStart=0;}
+          try{initialStart=Number(localStorage.getItem(progressKeyFor(directProgressId,activeProfile.id))||0);}catch(error){
+            console.error("Saved playback position could not be read",error);
+            setProgressError("Saved playback position could not be read from this browser.");
+          }
         }
         setPlayerContentId(directProgressId);
         setPendingDirectResume(Number.isFinite(initialStart)&&initialStart>0?initialStart:0);
         if(data.format!=="mp4"&&data.format!=="hls")throw new Error("The configured media source must be MP4 or HLS.");
+        saveContinueEntry(target,Number.isFinite(initialStart)?initialStart:0,0);
+        lastProgressUpdateRef.current[directProgressId]=Number.isFinite(initialStart)?initialStart:0;
         setPlaybackUrl(data.stream_url);setPlaybackFormat(data.format);return;
       }
       if(!response.ok||!data.available){
@@ -537,6 +779,32 @@ export default function Home(){
     };
   },[q,searchCategory,searchCountry,searchYear,searchAgeRating,searchSort]);
 
+  useEffect(()=>{
+    if(!hero)return;
+    const controller=new AbortController();
+    const params=new URLSearchParams({
+      id:String(hero.id||""),
+      title:String(hero.title||hero.name||""),
+      type:String(hero.type||hero.media_type||"movie"),
+      imdb_id:String(hero.imdbId||hero.imdb_id||hero.imdbID||""),
+    });
+    fetch("/api/title?"+params.toString(),{signal:controller.signal,cache:"force-cache"})
+      .then(async response=>{
+        if(!response.ok)return;
+        const payload=await response.json();
+        const title=payload?.title;
+        if(!title)return;
+        const backdrop=typeof title.backdrop==="string"?title.backdrop:
+          typeof title.background==="string"?title.background:null;
+        const logo=typeof title.logo==="string"?title.logo:null;
+        if(backdrop||logo)setHero(current=>current?({...current,backdrop:backdrop||current.backdrop||null,background:backdrop||current.background||null,logo:logo||current.logo||null}):current);
+      })
+      .catch(error=>{
+        if(error instanceof Error&&error.name==="AbortError")return;
+      });
+    return()=>controller.abort();
+  },[hero?.id,hero?.title,hero?.name]);
+
   const submitSearch=(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(searchTimer.current)clearTimeout(searchTimer.current);
@@ -551,7 +819,13 @@ export default function Home(){
       ?detailTitle.cast.filter((name:unknown):name is string=>typeof name==="string").map((name:string)=>({name,imageUrl:null}))
       :[];
   const topMovieKeys=new Set<string>();
-  const topMovies=(rows["Movies to Explore"]||[]).filter(item=>{
+  const displayRows=kidsMode
+    ?Object.fromEntries(Object.entries(rows).map(([title,items])=>[title,items.filter(isKidsSafe)]))
+    :rows;
+  const displayHero=kidsMode?(hero&&isKidsSafe(hero)?hero:null):hero;
+  const displayResults=kidsMode?results.filter(isKidsSafe):results;
+  const displayContinueWatching=kidsMode?continueWatching.filter(entry=>isKidsSafe(entry.item)):continueWatching;
+  const topMovies=(displayRows["Movies to Explore"]||[]).filter(item=>{
     const title=String(item.title||item.name||"").normalize("NFKD").replace(/[^a-z0-9]/gi,"").toLowerCase();
     const key=[title,String(item.year||"").slice(0,4)].join("::");
     if(!title||topMovieKeys.has(key))return false;
@@ -563,10 +837,10 @@ export default function Home(){
     {!welcomeDismissed&&<OpeningScreen onEnter={()=>{setBrowse("Home");setQ("");setSelected(null);setWelcomeDismissed(true);}} />}
     <header className="site-topbar fixed left-0 right-0 top-0 z-40 flex h-[68px] items-center gap-4 border-b border-white/10 bg-black/90 px-4 backdrop-blur-xl md:px-6">
       <button onClick={()=>{setBrowse("Home");setQ("");}} aria-label="Streamivio home" className="flex shrink-0 items-center"><StreamivioLogo className="text-[19px]"/></button>
-      <nav className="site-primary-nav hidden min-w-0 flex-1 items-center justify-evenly gap-2 xl:flex" aria-label="Primary navigation">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-3 text-sm font-semibold transition 2xl:px-4 ${browse===label?"bg-sky-600 text-white":"text-zinc-300 hover:bg-white/10"}`}><Icon className="h-4 w-4"/>{label}</button>)}
-      <a href="/manga" className="flex shrink-0 items-center gap-2 rounded-full px-3 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 2xl:px-4"><BookOpen className="h-4 w-4"/>Manga</a></nav>
-      <div className="ml-auto flex min-w-0 items-center gap-2"><form onSubmit={submitSearch} role="search" className="relative flex items-center"><Search className="pointer-events-none absolute left-3 h-4 w-4 text-zinc-400"/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")setQ("");}} placeholder="Search movies, shows, anime..." aria-label="Search titles" autoComplete="off" maxLength={100} className="w-36 rounded-full border border-white/10 bg-white/[0.06] py-2 pl-9 pr-8 text-xs outline-none focus:border-purple-400 sm:w-48 lg:w-64"/>{q&&<button type="button" onClick={()=>setQ("")} aria-label="Clear search" className="absolute right-3 text-zinc-400"><X className="h-3.5 w-3.5"/></button>}</form>
-      <button type="button" onClick={()=>setFocusMode(v=>!v)} title="Focus mode" className="hidden rounded-full px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 lg:block">{focusMode?"Focus on":"Focus"}</button><a href="/subscribe" className="hidden rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-600 sm:block">Subscribe</a>{authUser?<button onClick={()=>void signOut()} title="Sign out" className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-700 text-sm">{authUser.photoURL?<img src={authUser.photoURL} alt="Profile" className="h-full w-full rounded-full object-cover"/>:"S"}</button>:<a href="/sign-in" className="whitespace-nowrap rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-purple-600">Sign in</a>}</div>
+      <nav className="site-primary-nav hidden min-w-0 flex-1 items-center justify-between gap-2 2xl:flex" aria-label="Primary navigation">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-3 text-sm font-semibold transition 2xl:px-4 ${browse===label?"bg-sky-600 text-white":"text-zinc-300 hover:bg-white/10"}`}><Icon className="h-4 w-4"/>{label}</button>)}
+      </nav>
+      <div className="site-topbar-actions ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">{!kidsMode&&<a href="/manga" aria-label="Manga library" title="Manga" className="hidden shrink-0 items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10 lg:flex"><BookOpen className="h-4 w-4"/><span>Manga</span></a>}<form onSubmit={submitSearch} role="search" className="shrink-0 relative flex items-center"><Search className="pointer-events-none absolute left-3 h-4 w-4 text-zinc-400"/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")setQ("");}} placeholder="Search movies, shows, anime..." aria-label="Search titles" autoComplete="off" maxLength={100} className="w-28 rounded-full border border-white/10 bg-white/[0.06] py-2 pl-9 pr-8 text-xs outline-none focus:border-purple-400 sm:w-48 lg:w-64"/>{q&&<button type="button" onClick={()=>setQ("")} aria-label="Clear search" className="absolute right-3 text-zinc-400"><X className="h-3.5 w-3.5"/></button>}</form>
+      <button type="button" onClick={()=>{setProfileError("");setProfileModalOpen(true);}} title="Family profiles" aria-label="Family profiles" disabled={!profilesReady} className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/10 px-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-50"><Users className="h-4 w-4"/><span className="hidden 2xl:inline">{activeProfile.name}</span></button><button type="button" onClick={()=>setFocusMode(v=>!v)} title="Focus mode" className="hidden rounded-full px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 lg:block">{focusMode?"Focus on":"Focus"}</button><a href="/subscribe" className="hidden rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-600 sm:block">Subscribe</a>{authUser?<button onClick={()=>void signOut()} title="Sign out" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-700 text-sm">{authUser.photoURL?<img src={authUser.photoURL} alt="Profile" className="h-full w-full rounded-full object-cover"/>:"S"}</button>:<a href="/sign-in" className="whitespace-nowrap rounded-full bg-purple-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-purple-600">Sign in</a>}</div>
     </header>
     <div className="h-[68px]"/>
     <aside className="figma-side-rail" aria-label="Streamivio shortcuts">
@@ -575,16 +849,16 @@ export default function Home(){
       <button type="button" onClick={()=>{setBrowse("TV Shows");setQ("");}} aria-label="TV Shows" title="TV Shows"><Tv/></button>
       <button type="button" onClick={()=>{setBrowse("Anime");setQ("");}} aria-label="Anime" title="Anime"><Compass/></button>
       <button type="button" onClick={()=>{setBrowse("Games");setQ("");}} aria-label="Games" title="Games"><Gamepad2/></button>
-      <a href="/manga" aria-label="Manga" title="Manga"><BookOpen/></a>
+      {!kidsMode&&<a href="/manga" aria-label="Manga" title="Manga"><BookOpen/></a>}
       <span className="figma-side-spacer"/>
       <button type="button" onClick={()=>setBrowse("My List")} aria-label="My List" title="My List"><Bookmark/></button>
       {authUser?<button type="button" onClick={()=>void signOut()} aria-label="Sign out" title="Sign out" className="figma-side-avatar">{authUser.photoURL?<img src={authUser.photoURL} alt=""/>:<UserRound/>}</button>:<a href="/sign-in" aria-label="Sign in" title="Sign in"><UserRound/></a>}
     </aside>
-    <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/10 bg-black/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 xl:hidden">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex flex-col items-center gap-1 py-1 text-[10px] ${browse===label?"text-purple-300":"text-zinc-500"}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}<a href="/manga" className="flex flex-col items-center gap-1 py-1 text-[10px] text-zinc-500"><BookOpen className="h-5 w-5"/><span>Manga</span></a></nav>
+    <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/10 bg-black/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 xl:hidden">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex flex-col items-center gap-1 py-1 text-[10px] ${browse===label?"text-purple-300":"text-zinc-500"}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}{!kidsMode&&<a href="/manga" className="flex flex-col items-center gap-1 py-1 text-[10px] text-zinc-500"><BookOpen className="h-5 w-5"/><span>Manga</span></a>}</nav>
     {!q.trim()&&browse==="Home"&&!focusMode&&topMovies.length>0&&<section className="top-movie-banner mx-auto flex max-w-[1700px] items-center gap-4 overflow-hidden px-4 py-3 md:px-12" aria-label="Featured movies">
       <div className="hidden shrink-0 pr-2 sm:block"><p className="text-[10px] font-bold uppercase tracking-[.24em] text-sky-300">On Streamivio</p><h2 className="mt-1 text-sm font-bold text-white">Top movies</h2></div>
       <div className="scrollbar-hide flex min-w-0 flex-1 gap-2 overflow-x-auto">
-        {topMovies.map((item,index)=><button key={String(item.imdbId||item.id||index)} type="button" onClick={()=>setSelected(item)} title={String(item.title||item.name||"")} className="top-movie-tile group relative h-[76px] w-[116px] shrink-0 overflow-hidden rounded-lg border border-sky-300/20 bg-[#0d1726] text-left sm:h-[82px] sm:w-[132px]">
+        {topMovies.map((item,index)=><button key={String(item.imdbId||item.id||index)} type="button" onClick={()=>setSelected(item)} title={String(item.title||item.name||"")} className="top-movie-tile group relative h-[58px] w-[88px] shrink-0 overflow-hidden rounded-lg border border-sky-300/20 bg-[#0d1726] text-left sm:h-[62px] sm:w-[100px]">
           <CatalogPoster item={item} className="absolute inset-0" imageClassName="h-full w-full object-cover transition duration-300 group-hover:scale-105"/>
           <span className="absolute inset-0 bg-gradient-to-t from-[#050b14]/95 via-[#050b14]/15 to-transparent"/>
           <span className="absolute inset-x-2 bottom-1.5 truncate text-[10px] font-bold text-white drop-shadow">{item.title||item.name}</span>
@@ -630,13 +904,14 @@ export default function Home(){
       </>}
       {searchUnavailable.length>0&&<p role="status" className="mb-4 text-sm text-amber-300">Some search sources are unavailable: {searchUnavailable.join(", ")}. Showing results from the sources that responded.</p>}
       {searchError&&<p role="alert" className="mb-4 text-sm text-amber-300">{searchError}</p>}
-      {!searchLoading&&results.length>0&&<p className="mb-3 text-xs text-zinc-500">{searchTotal} result{searchTotal===1?"":"s"} · Searched {searchSources.join(" and ")||"the available catalog"}.</p>}
+      {kidsMode&&<p className="mb-3 text-xs text-purple-200">Kids profile: only kids-catalog and age-rated titles are shown. Unrated results are hidden.</p>}
+      {!searchLoading&&displayResults.length>0&&<p className="mb-3 text-xs text-zinc-500">{kidsMode?displayResults.length:searchTotal} result{(kidsMode?displayResults.length:searchTotal)===1?"":"s"} · Searched {searchSources.join(" and ")||"the available catalog"}.</p>}
       {q.trim().length<2
         ? <p className="text-sm text-zinc-500">Type at least 2 characters to search.</p>
-        : searchLoading&&results.length===0
+        : searchLoading&&displayResults.length===0
           ? <p className="text-sm text-zinc-500">Looking across the selected catalogs...</p>
-          : results.length>0
-            ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6">{results.map(m=><button onClick={()=>void play(m)} key={String(m.id)} className="group min-w-0 text-left">
+          : displayResults.length>0
+            ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6">{displayResults.map(m=><button onClick={()=>void play(m)} key={String(m.id)} className="group min-w-0 text-left">
                 <div className="relative aspect-[2/3] overflow-hidden rounded bg-zinc-900">
                   <CatalogPoster item={m} className="h-full w-full" imageClassName="h-full w-full object-cover transition duration-300 group-hover:scale-105"/>
                   <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"/>
@@ -645,29 +920,57 @@ export default function Home(){
                 <div className="mt-2 truncate text-sm font-semibold">{m.title||m.name}</div>
                 <div className="text-xs text-zinc-400">{m.source}{m.year?` · ${m.year}`:""}{m.rating?` · ★ ${m.rating.toFixed(1)}`:""}</div>
               </button>)}</div>
-            : searchUnavailable.length>0
+            : kidsMode&&results.length>0
+              ? <p className="text-sm text-zinc-500">No titles in these results have a kids-catalog classification or an approved age rating.</p>
+              : searchUnavailable.length>0
               ? <p className="text-sm text-zinc-500">No matches were returned because one or more selected sources are unavailable. Try again later.</p>
               : <p className="text-sm text-zinc-500">No matches for “{q.trim()}”. Try fewer words, check the spelling, choose All, or remove a filter.</p>}
       {results.length>0&&searchOffset<searchTotal&&<div className="mt-6 flex justify-center"><button type="button" onClick={()=>void loadMoreSearch()} disabled={searchLoadingMore} className="rounded-full border border-white/20 px-5 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-50">{searchLoadingMore?"Loading…":"Load more results"}</button></div>}
     </section>}
 
-    {!q.trim()&&hero&&<header className="hero-shell relative overflow-hidden">
-      <div className="hero-art absolute inset-0">{hero.backdrop||hero.poster?<img src={hero.backdrop||hero.poster||""} alt="" className="h-full w-full object-cover"/>:<CatalogPoster item={hero} className="h-full w-full opacity-40" imageClassName="h-full w-full object-cover"/>}</div>
+    {!q.trim()&&displayHero&&<header className="hero-shell relative overflow-hidden">
+      <div className="hero-art absolute inset-0">
+        {displayHero.backdrop||displayHero.background
+          ?<img src={displayHero.backdrop||displayHero.background||""} alt={String(displayHero.title||displayHero.name||"")+" official banner"} className="h-full w-full object-cover"/>
+          :<div className="official-banner-fallback absolute inset-0" role="img" aria-label={String(displayHero.title||displayHero.name||"")+" official Streamivio banner"}>
+              {displayHero.logo?<img src={displayHero.logo} alt="" className="official-banner-logo"/>:<span className="official-banner-brand">STREAMIVIO</span>}
+              <span className="official-banner-title">{displayHero.title||displayHero.name}</span>
+            </div>}
+      </div>
       <div className="hero-shade absolute inset-0"/>
       <div className="hero-content relative z-10 flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-40 sm:px-8 sm:pb-12 md:px-12 md:pb-14">
         <div className="mb-2 text-[10px] font-bold uppercase tracking-[.3em] text-sky-300">Featured for you</div>
         <div className="mb-1 text-[10px] font-bold uppercase tracking-[.35em] text-zinc-200">Only on Streamivio</div>
-        <h1 className="max-w-xl text-4xl font-black leading-[.95] tracking-tight text-white drop-shadow-2xl sm:text-5xl md:text-6xl">{hero.title||hero.name}</h1>
-        <div className="mt-3 flex items-center gap-2 text-[11px] text-zinc-200 sm:text-xs"><span>{hero.source}</span><span className="h-1 w-1 rounded-full bg-zinc-400"/><span>{hero.year}</span><span className="h-1 w-1 rounded-full bg-zinc-400"/>HD</div>
-        <p className="mt-2 max-w-md line-clamp-3 text-xs leading-5 text-zinc-100 drop-shadow sm:text-sm">{hero.overview||"Discover movies, series and anime."}</p>
-        <div className="mt-5 flex gap-3"><button onClick={()=>setSelected(hero)} className="flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-zinc-200"><Play className="h-3.5 w-3.5 fill-black"/>Watch Now</button><button onClick={()=>add(hero)} className="flex items-center gap-1.5 rounded-full border border-white/30 bg-black/25 px-5 py-2.5 text-xs font-bold text-white backdrop-blur hover:bg-white/15"><Plus className="h-3.5 w-3.5"/>My List</button></div>
+        <h1 className="max-w-xl text-4xl font-black leading-[.95] tracking-tight text-white drop-shadow-2xl sm:text-5xl md:text-6xl">{displayHero.title||displayHero.name}</h1>
+        <div className="mt-3 flex items-center gap-2 text-[11px] text-zinc-200 sm:text-xs"><span>{displayHero.source}</span><span className="h-1 w-1 rounded-full bg-zinc-400"/><span>{displayHero.year}</span><span className="h-1 w-1 rounded-full bg-zinc-400"/>HD</div>
+        <p className="mt-2 max-w-md line-clamp-3 text-xs leading-5 text-zinc-100 drop-shadow sm:text-sm">{displayHero.overview||"Discover movies, series and anime."}</p>
+        <div className="mt-5 flex gap-3"><button onClick={()=>playAndStart(displayHero)} className="flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-zinc-200"><Play className="h-3.5 w-3.5 fill-black"/>Watch Now</button><button onClick={()=>add(displayHero)} className="flex items-center gap-1.5 rounded-full border border-white/30 bg-black/25 px-5 py-2.5 text-xs font-bold text-white backdrop-blur hover:bg-white/15"><Plus className="h-3.5 w-3.5"/>My List</button></div>
       </div>
-      {browse!=="Anime"&&<aside className="absolute right-5 top-5 z-20 w-[min(90vw,340px)] rounded-2xl border border-purple-400/25 bg-black/80 p-4 shadow-[0_0_35px_rgba(140,40,220,.22)] backdrop-blur-xl sm:right-8 sm:top-8"><div className="flex items-center gap-2 text-sm font-bold"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Avengers%20Doomsday%20logo.png" alt="" className="h-8 w-auto max-w-12 object-contain"/>Avengers: Doomsday</div><DoomsdayCountdown/></aside>}
+      {browse!=="Anime"&&!kidsMode&&<aside className="absolute right-5 top-5 z-20 w-[min(90vw,340px)] rounded-2xl border border-purple-400/25 bg-black/80 p-4 shadow-[0_0_35px_rgba(140,40,220,.22)] backdrop-blur-xl sm:right-8 sm:top-8"><img src="/avengers-doomsday-logo.png" alt="Marvel Studios Avengers: Doomsday" className="mx-auto mb-2 h-24 w-full object-cover object-center"/><DoomsdayCountdown/></aside>}
     </header>}
 
     {loading&&!hero&&<div className="mx-4 mt-6 rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 text-xs text-zinc-400 md:mx-12">Catalog shelves are loading in the background. You can still browse Streamivio.</div>}
 
     {!q.trim()&&<div className="relative z-10 mx-auto max-w-[1700px] pt-5">
+      {displayContinueWatching.length>0&&<section className="mb-8">
+        <div className="mb-3 flex items-center justify-between px-4 md:px-12"><div><h2 className="text-lg font-black">Continue Watching</h2><p className="mt-1 text-xs text-zinc-500">Saved on this browser for {activeProfile.name}.</p></div><span className="text-xs text-zinc-500">{displayContinueWatching.length} in progress</span></div>
+        <div className="scrollbar-hide flex gap-3 overflow-x-auto px-4 pb-4 md:px-12">
+          {displayContinueWatching.map(entry=>{
+            const title=String(entry.item.title||entry.item.name||"Untitled");
+            const progress=entry.duration>0?Math.min(100,entry.seconds/entry.duration*100):0;
+            return <button key={String(entry.item.id)} type="button" onClick={()=>playAndStart(entry.item)} className="group min-w-[170px] max-w-[220px] text-left">
+              <div className="relative aspect-video overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
+                <CatalogPoster item={entry.item} className="h-full w-full" imageClassName="h-full w-full object-cover transition duration-300 group-hover:scale-105"/>
+                <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"/>
+                <span className="absolute bottom-3 left-3 right-3 truncate text-xs font-bold">{title}</span>
+                <span className="absolute bottom-0 left-0 right-0 h-1 bg-white/25"><span className="block h-full bg-purple-400" style={{width:progress+"%"}}/></span>
+              </div>
+              <span className="mt-1 block text-[10px] text-zinc-400">{formatSeconds(entry.seconds)} watched{entry.duration>0?" · "+Math.round(progress)+"%":""}</span>
+            </button>;
+          })}
+        </div>
+      </section>}
+      {progressError&&<p role="status" className="mx-4 mb-4 text-xs text-amber-300 md:mx-12">{progressError}</p>}
       {browse==="Games"&&gamesLoading&&<div className="mb-4 flex items-center gap-2 px-4 text-sm text-zinc-400 md:px-12"><LoaderCircle className="h-4 w-4 animate-spin"/>Loading games from the local catalog…</div>}
       {browse==="Movies"&&<div className="mb-5 flex flex-wrap items-center gap-2 px-4 md:px-12">
         <span className="mr-1 text-xs text-zinc-400">Genre</span>
@@ -681,9 +984,9 @@ export default function Home(){
         {movieShelfLoading&&<LoaderCircle aria-label="Loading movies" className="h-4 w-4 animate-spin text-zinc-400"/>}
       </div>}
       
-      {!q.trim()&&browse==="Home"&&!focusMode&&<div className="relative z-10 mx-auto max-w-[1700px] pt-5"><section className="mb-7"><div className="mb-3 flex items-center justify-between px-4 md:px-12"><h2 className="text-lg font-black">Trending Now</h2><span className="text-xs text-zinc-500">Popular titles</span></div><div className="scrollbar-hide flex gap-3 overflow-x-auto px-4 pb-4 md:px-12">{Object.values(rows).flat().filter((item,i,all)=>all.findIndex(x=>String(x.id)===String(item.id))===i).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,12).map(item=><button key={String(item.id)} onClick={()=>setSelected(item)} className="min-w-[150px] max-w-[210px] text-left"><div className="aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-zinc-900"><CatalogPoster item={item} className="h-full w-full" imageClassName="h-full w-full object-cover"/></div><p className="mt-2 truncate text-sm font-bold">{item.title||item.name}</p><p className="text-xs text-zinc-500">{item.year||""}</p></button>)}</div></section><section className="mb-8 px-4 md:px-12"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">Popular Franchises</h2><span className="text-xs text-zinc-500">Explore collections</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{["Marvel","DC","Star Wars","Harry Potter","One Piece","Fast & Furious"].map((name,index)=><button key={name} onClick={()=>{setQ(name);void runSearch(name,"all","","","","relevance");}} className={"flex min-h-24 items-end rounded-xl border border-white/10 p-4 text-left font-black shadow-lg hover:brightness-125 "+["bg-gradient-to-br from-red-950 to-black","bg-gradient-to-br from-blue-950 to-black","bg-gradient-to-br from-indigo-950 to-black","bg-gradient-to-br from-amber-950 to-black","bg-gradient-to-br from-orange-950 to-black","bg-gradient-to-br from-slate-950 to-black"][index]}>{name}</button>)}</div></section></div>}{!focusMode&&<><section className="mb-8 px-4 md:px-12"><h2 className="mb-3 text-lg font-black">Watch to prepare for Avengers: Doomsday</h2><p className="mb-4 text-xs text-zinc-500">Suggested catch-up titles for the multiverse saga.</p><div className="scrollbar-hide flex gap-3 overflow-x-auto pb-4">{[["Captain America: The First Avenger","2011"],["The Avengers","2012"],["Captain America: The Winter Soldier","2014"],["Avengers: Age of Ultron","2015"],["Captain America: Civil War","2016"],["Doctor Strange","2016"],["Thor: Ragnarok","2017"],["Avengers: Infinity War","2018"],["Avengers: Endgame","2019"],["Loki","2021"],["Doctor Strange in the Multiverse of Madness","2022"],["Black Panther: Wakanda Forever","2022"],["Ant-Man and the Wasp: Quantumania","2023"],["The Marvels","2023"],["Deadpool & Wolverine","2024"],["Captain America: Brave New World","2025"],["Thunderbolts*","2025"],["The Fantastic Four: First Steps","2025"]].map(([title,year])=><button key={title} onClick={()=>{const match=Object.values(rows).flat().find(it=>String(it.title||it.name).toLowerCase()===title.toLowerCase());if(match)setSelected(match);else window.location.href="/discover";}} className="min-w-[135px] rounded-lg border border-white/10 bg-white/[.04] p-3 text-left hover:bg-white/10"><span className="text-[10px] text-purple-300">{year}</span><span className="mt-1 block text-xs font-bold">{title}</span></button>)}</div></section></>}{browse==="My List"
-        ? <Row title="My List" items={list} onOpen={play}/>
-        : Object.entries(rows)
+      {!q.trim()&&browse==="Home"&&!focusMode&&<div className="relative z-10 mx-auto max-w-[1700px] pt-5"><section className="mb-7"><div className="mb-3 flex items-center justify-between px-4 md:px-12"><h2 className="text-lg font-black">Trending Now</h2><span className="text-xs text-zinc-500">Popular titles</span></div><div className="scrollbar-hide flex gap-3 overflow-x-auto px-4 pb-4 md:px-12">{Object.values(displayRows).flat().filter((item,i,all)=>all.findIndex(x=>String(x.id)===String(item.id))===i).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,12).map(item=><button key={String(item.id)} onClick={()=>play(item)} className="min-w-[150px] max-w-[210px] text-left"><div className="aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-zinc-900"><CatalogPoster item={item} className="h-full w-full" imageClassName="h-full w-full object-cover"/></div><p className="mt-2 truncate text-sm font-bold">{item.title||item.name}</p><p className="text-xs text-zinc-500">{item.year||""}</p></button>)}</div></section><section className="mb-8 px-4 md:px-12"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">Popular Franchises</h2><span className="text-xs text-zinc-500">Explore collections</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{["Marvel","DC","Star Wars","Harry Potter","One Piece","Fast & Furious"].map((name,index)=><button key={name} onClick={()=>{setQ(name);void runSearch(name,"all","","","","relevance");}} className={"flex min-h-24 items-end rounded-xl border border-white/10 p-4 text-left font-black shadow-lg hover:brightness-125 "+["bg-gradient-to-br from-red-950 to-black","bg-gradient-to-br from-blue-950 to-black","bg-gradient-to-br from-indigo-950 to-black","bg-gradient-to-br from-amber-950 to-black","bg-gradient-to-br from-orange-950 to-black","bg-gradient-to-br from-slate-950 to-black"][index]}>{name}</button>)}</div></section></div>}{!focusMode&&!kidsMode&&<><section className="mb-8 px-4 md:px-12"><h2 className="mb-3 text-lg font-black">Watch to prepare for Avengers: Doomsday</h2><p className="mb-4 text-xs text-zinc-500">Suggested catch-up titles for the multiverse saga.</p><div className="scrollbar-hide flex gap-3 overflow-x-auto pb-4">{[["Captain America: The First Avenger","2011"],["The Avengers","2012"],["Captain America: The Winter Soldier","2014"],["Avengers: Age of Ultron","2015"],["Captain America: Civil War","2016"],["Doctor Strange","2016"],["Thor: Ragnarok","2017"],["Avengers: Infinity War","2018"],["Avengers: Endgame","2019"],["Loki","2021"],["Doctor Strange in the Multiverse of Madness","2022"],["Black Panther: Wakanda Forever","2022"],["Ant-Man and the Wasp: Quantumania","2023"],["The Marvels","2023"],["Deadpool & Wolverine","2024"],["Captain America: Brave New World","2025"],["Thunderbolts*","2025"],["The Fantastic Four: First Steps","2025"]].map(([title,year])=><button key={title} onClick={()=>{const match=Object.values(displayRows).flat().find(it=>String(it.title||it.name).toLowerCase()===title.toLowerCase());if(match)play(match);else window.location.href="/discover";}} className="min-w-[135px] rounded-lg border border-white/10 bg-white/[.04] p-3 text-left hover:bg-white/10"><span className="text-[10px] text-purple-300">{year}</span><span className="mt-1 block text-xs font-bold">{title}</span></button>)}</div></section></>}{browse==="My List"
+        ? <Row title="My List" items={kidsMode?list.filter(isKidsSafe):list} onOpen={play}/>
+        : Object.entries(displayRows)
           .filter(([title])=>browse==="Home"
             || (browse==="TV Shows"&&title==="TV to Explore")
             || (browse==="Documentaries"&&title==="Documentaries")
@@ -704,11 +1007,18 @@ export default function Home(){
         <button type="button" onClick={()=>{setPlaybackUrl("");setPlaybackError("");}} className="ml-4 flex shrink-0 items-center gap-2 rounded bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20"><X className="h-4 w-4"/>Back to details</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
-        {playbackFormat==="bingeapi"?<div className="h-full w-full overflow-y-auto p-2 sm:p-4"><BingePlayer title={String(selected.title||selected.name||"Now playing")} id={bingeApiId} kind={isTvItem(selected)?"tv":"movie"} distributionAuthorized={Boolean(bingeApiId)} season={Math.max(1,Number(season)||1)} episode={Math.max(1,Number(episode)||1)}/></div>:playbackFormat==="embed"?<iframe title={String(selected.title||selected.name||"Video player")} src={playbackUrl} className="h-full w-full border-0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div> :<p className="p-6 text-sm text-amber-200">Unsupported playback format. Configure an authorised MP4 or HLS source.</p>}
+        {playbackFormat==="bingeapi"?<div className="h-full w-full overflow-y-auto p-2 sm:p-4"><BingePlayer title={String(selected.title||selected.name||"Now playing")} id={bingeApiId} kind={isTvItem(selected)?"tv":"movie"} distributionAuthorized={Boolean(bingeApiId)} kidsAllowed={isKidsSafe(selected)} season={Math.max(1,Number(season)||1)} episode={Math.max(1,Number(episode)||1)} onFallback={()=>{
+          const tv=isTvItem(selected);
+          const episodePath=tv?`/${Math.max(1,Number(season)||1)}/${Math.max(1,Number(episode)||1)}`:"";
+          setPlaybackUrl(`https://vidsrc.sh/embed/${tv?"tv":"movie"}/${encodeURIComponent(bingeApiId)}${episodePath}`);
+          setPlaybackFormat("embed");
+        }}/></div>:playbackFormat==="embed"?<iframe title={String(selected.title||selected.name||"Video player")} src={playbackUrl} className="h-full w-full border-0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div> :<p className="p-6 text-sm text-amber-200">Unsupported playback format. Configure an authorised MP4 or HLS source.</p>}
       </div>
       {isOnePieceTitle?<div className="shrink-0 border-t border-white/10 bg-[#111] px-3 py-3 sm:px-5"><div className="mb-2 flex flex-wrap items-center justify-center gap-2"><span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">One Piece episode skip markers</span><button type="button" onClick={()=>setEpisodeSkipPoint("intro","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro start</button><button type="button" onClick={()=>setEpisodeSkipPoint("intro","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro end</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits start</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits end</button></div><p className="text-center text-[10px] text-zinc-500">Set markers while the One Piece episode is playing. Saved per episode on this device.</p></div>:<div className="shrink-0 border-t border-white/10 bg-[#111] px-4 py-2 text-center text-[11px] text-zinc-500">Playback controls are available for this title.</div>}
     </div>}
-    {selected&&!playbackUrl&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 sm:p-5" onClick={()=>setSelected(null)}><div className="streamivio-title-dialog max-h-[92vh] w-full max-w-5xl overflow-auto rounded-2xl border border-white/10 bg-[#0b0d12] shadow-2xl" onClick={e=>e.stopPropagation()}><div className="title-dialog-banner-wrap"><div className="title-dialog-banner-label"><span>FEATURED TITLE</span><span>{isTvItem(selected)?"SERIES":"MOVIE"}</span></div><div className="title-dialog-art"><CatalogPosterImage title={String(selected.title||selected.name||"")} year={String(selected.year||"")} type={String(selected.type||selected.media_type||"movie")} imdbId={String(selected.imdbId||selected.imdb_id||selected.imdbID||"")} poster={selected.backdrop||selected.poster} className="h-full w-full" imageClassName="h-full w-full object-cover opacity-80"/><div className="title-dialog-art-shade"/><div className="title-dialog-banner-copy"><span className="title-dialog-banner-brand">STREAMIVIO</span><span className="title-dialog-banner-title">{selected.title||selected.name||"Featured title"}</span><span className="title-dialog-banner-year">{selected.year||"NOW SHOWING"}</span></div></div></div><div className="title-dialog-content">
+    {selected&&!playbackUrl&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 sm:p-5" onClick={()=>setSelected(null)}><div className="streamivio-title-dialog max-h-[92vh] w-full max-w-5xl overflow-auto rounded-2xl border border-white/10 bg-[#0b0d12] shadow-2xl" onClick={e=>e.stopPropagation()}><div className="title-dialog-banner-wrap"><div className="title-dialog-banner-label"><span>FEATURED TITLE</span><span>{isTvItem(selected)?"SERIES":"MOVIE"}</span></div><div className="title-dialog-art">{(detailTitle?.backdrop||detailTitle?.background||selected.backdrop||selected.background)
+      ?<img src={String(detailTitle?.backdrop||detailTitle?.background||selected.backdrop||selected.background)} alt={String(selected.title||selected.name||"")+" official banner"} className="h-full w-full object-cover opacity-80"/>
+      :<div className="official-banner-fallback h-full w-full"><span className="official-banner-brand">STREAMIVIO</span><span className="official-banner-title">{selected.title||selected.name||"Featured title"}</span></div>}<div className="title-dialog-art-shade"/><div className="title-dialog-banner-copy"><span className="title-dialog-banner-brand">STREAMIVIO</span><span className="title-dialog-banner-title">{selected.title||selected.name||"Featured title"}</span><span className="title-dialog-banner-year">{selected.year||"NOW SHOWING"}</span></div></div></div><div className="title-dialog-content">
       <div className="text-xs font-bold uppercase tracking-wider text-purple-300">{detailTitle?.source||selected.source}</div>
       <h2 className="mt-2 text-2xl font-bold">{detailTitle?.title||detailTitle?.name||selected.title||selected.name}</h2>
       {(detailTitle?.year||detailTitle?.rating||detailTitle?.contentRating||detailTitle?.ageRating||detailTitle?.runtime)&&<div className="mt-3 flex flex-wrap gap-3 text-sm text-zinc-400">
@@ -726,7 +1036,7 @@ export default function Home(){
       {detailTitle?.directors&&detailTitle.directors.length>0&&<p className="mt-3 text-sm text-zinc-400"><span className="text-zinc-200">Director:</span> {detailTitle.directors.join(", ")}</p>}
       {detailCastMembers.length>0&&<div className="mt-5"><h3 className="mb-3 text-sm font-semibold text-zinc-200">Cast</h3><CastMemberGallery members={detailCastMembers}/></div>}
       {detailError&&<p role="status" className="mt-4 text-sm text-amber-300">{detailError}</p>}
-      <p className="mt-4 text-xs text-zinc-500">Playback uses BingeAPI for rights-approved IMDb titles, or an authorised Streamivio MP4/HLS source where configured.</p>
+      <p className="mt-4 text-xs text-zinc-500">Playback uses BingeAPI or Vidsrc embeds, with authorised Streamivio MP4/HLS sources used when configured.</p>
       {resumeSeconds>0&&<div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 px-3 py-2 text-xs text-zinc-300">
         <span>Saved playback position: {formatSeconds(resumeSeconds)}</span>
         <button type="button" onClick={()=>void startPlayback(resumeSeconds)} disabled={playbackLoading} className="rounded bg-zinc-700 px-3 py-1.5 font-semibold disabled:opacity-50">Resume</button>
@@ -746,5 +1056,32 @@ export default function Home(){
         <button onClick={()=>setSelected(null)} className="rounded bg-zinc-700 px-5 py-2 font-bold">Close</button>
       </div>
     </div></div></div>}
+    {profileModalOpen&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="family-profiles-title" onClick={()=>{setProfileModalOpen(false);setPendingAdultProfile(null);setParentPinInput("");}}>
+      <section className="w-full max-w-md rounded-2xl border border-white/15 bg-[#111019] p-5 shadow-2xl" onClick={event=>event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-4">
+          <div><h2 id="family-profiles-title" className="text-xl font-bold">Family profiles</h2><p className="mt-1 text-xs text-zinc-400">Profiles and watch progress are saved on this browser.</p></div>
+          <button type="button" aria-label="Close profiles" onClick={()=>{setProfileModalOpen(false);setPendingAdultProfile(null);setParentPinInput("");}} className="rounded-lg p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><X className="h-4 w-4"/></button>
+        </div>
+        <div className="mt-5 space-y-2">
+          {familyProfiles.map(profile=><button key={profile.id} type="button" onClick={()=>requestProfileSwitch(profile)} aria-current={activeProfile.id===profile.id?"true":undefined} className={"flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left "+(activeProfile.id===profile.id?"border-purple-400 bg-purple-500/10":"border-white/10 bg-white/[.03] hover:bg-white/[.07]")}>
+            <span className="flex items-center gap-3"><Users className="h-4 w-4 text-purple-300"/><span><span className="block text-sm font-semibold">{profile.name}</span><span className="mt-0.5 block text-[11px] text-zinc-500">{profile.kids?"Kids profile":"Adult profile"}</span></span></span>
+            {activeProfile.id===profile.id&&<span className="text-xs text-purple-200">Active</span>}
+          </button>)}
+        </div>
+        {pendingAdultProfile&&<form onSubmit={event=>void verifyParentPin(event)} className="mt-5 space-y-3 rounded-xl border border-amber-400/20 bg-amber-500/[.04] p-4">
+          <h3 className="text-sm font-semibold">Parent PIN required</h3>
+          <label className="block text-xs text-zinc-300">Enter your 4–8 digit PIN<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={8} value={parentPinInput} onChange={event=>setParentPinInput(event.target.value.replace(/\D/g,"").slice(0,8))} className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-2 text-sm text-white"/></label>
+          <button type="submit" className="w-full rounded-lg bg-purple-700 px-4 py-2 text-sm font-bold text-white hover:bg-purple-600">Switch to adult profile</button>
+        </form>}
+        {!pendingAdultProfile&&<form onSubmit={event=>void createKidsProfile(event)} className="mt-5 space-y-3 border-t border-white/10 pt-5">
+          <h3 className="text-sm font-semibold">Create a kids profile</h3>
+          <label className="block text-xs text-zinc-300">Profile name<input required maxLength={30} value={newKidsProfileName} onChange={event=>setNewKidsProfileName(event.target.value)} placeholder="e.g. Kids" className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-2 text-sm text-white placeholder:text-zinc-600"/></label>
+          <label className="block text-xs text-zinc-300">{parentPinHash?"Parent PIN":"Create a parent PIN"}<input required type="password" inputMode="numeric" autoComplete="new-password" minLength={4} maxLength={8} value={parentPinInput} onChange={event=>setParentPinInput(event.target.value.replace(/\D/g,"").slice(0,8))} placeholder="4–8 digits" className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-2 text-sm text-white placeholder:text-zinc-600"/></label>
+          <p className="text-[11px] leading-5 text-zinc-500">Kids profiles only show the curated Kids catalog and titles rated G, PG, TV-Y, TV-Y7, TV-G or TV-PG. Unrated titles and Manga are hidden. The PIN is required to switch back to an adult profile.</p>
+          <button type="submit" className="w-full rounded-lg bg-purple-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-purple-600">Create kids profile</button>
+        </form>}
+        {profileError&&<p role="alert" className="mt-4 rounded-lg border border-amber-500/20 bg-amber-950/30 p-3 text-xs text-amber-200">{profileError}</p>}
+      </section>
+    </div>}
   </main>
 }

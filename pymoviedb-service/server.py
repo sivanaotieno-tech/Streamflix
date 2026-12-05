@@ -10,7 +10,6 @@ import requests
 from requests.exceptions import RequestException
 
 from catalog import CatalogUnavailable, fetch_titles, get_catalog, get_categories, get_featured, get_genres, normalize
-from streamex_source import fetch_page_metadata
 
 IMDB_ID_PATTERN = re.compile(r"^tt\d+$")
 IMDB_TYPES = {"movie", "tv"}
@@ -57,17 +56,6 @@ class MetadataHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {"status": "ok", "database": "local-json", "supabase": False})
             return
         try:
-            if path == "/sources/streamex":
-                try:
-                    self.send_json(HTTPStatus.OK, fetch_page_metadata())
-                except (RequestException, OSError, RuntimeError, ValueError) as error:
-                    self.send_json(HTTPStatus.BAD_GATEWAY, {
-                        "source": "StreameX",
-                        "error": "Could not safely retrieve StreameX page metadata",
-                        "detail": str(error),
-                    })
-                return
-
             if path == "/catalog":
                 self.send_json(HTTPStatus.OK, get_catalog(query))
                 return

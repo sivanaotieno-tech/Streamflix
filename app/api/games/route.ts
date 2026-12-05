@@ -31,9 +31,10 @@ export async function GET(request:NextRequest){
     developer:game.developer,
     publisher:game.publisher,
     contentRating:game.ageRating,
-    poster:null,
-    url:game.officialUrl||null,
-    source:"Local Games Catalog"
+    poster:game.poster,
+    url:game.playableUrl,
+    listingUrl:game.listingUrl,
+    source:"Ported 2 Browser"
   }));
 
   return NextResponse.json({results:mapped,database:"bundled-json"},{

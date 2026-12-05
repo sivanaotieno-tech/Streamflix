@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   if (!authStorageReady()) {
-    return NextResponse.json({ authenticated: false, configured: false }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ authenticated: false, configured: false }, { headers: { "Cache-Control": "no-store" } });
   }
   try {
     const user = await getAuthenticatedUser(request.cookies.get(AUTH_COOKIE_NAME)?.value);

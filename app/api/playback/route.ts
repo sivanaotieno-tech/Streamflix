@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { catalog } from "../../data/catalog";
+import { resolveImdbTitle } from "@/lib/imdb-metadata";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,6 +76,7 @@ export async function GET(request: NextRequest) {
   const imdbId = cleanParam(params.get("imdb_id") || params.get("imdbId"));
   const season = cleanParam(params.get("season"));
   const episode = cleanParam(params.get("episode"));
+  const provider = cleanParam(params.get("provider")).toLowerCase();
 
   if (!id && !title && !imdbId) return NextResponse.json({ available: false, error: "Choose a title first." }, { status: 400 });
   if ((season && !episode) || (!season && episode) || (season && (!/^\d+$/.test(season) || Number(season) < 1)) || (episode && (!/^\d+$/.test(episode) || Number(episode) < 1))) {
@@ -86,21 +88,41 @@ export async function GET(request: NextRequest) {
     (title ? catalog.find((item: any) => normalizeTitle(String(item.title || "")) === normalizeTitle(title) && isTvType(String(item.type || "")) === isTvType(requestedType)) : undefined);
   const titleId = String((local as any)?.id || id || "");
 
-  const resolvedId = String(imdbId || (local as any)?.imdb_id || (local as any)?.imdbId || "").toLowerCase();
-  const bingeApiAllowedIds = new Set(
-    (process.env.STREAMIVIO_BINGEAPI_AUTHORIZED_IMDB_IDS || "")
-      .split(",")
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean),
-  );
-  const bingeApiAuthorized = hasRightsRecord(local) || bingeApiAllowedIds.has(resolvedId);
-
-  // BingeAPI is the preferred embed provider for titles with an explicit,
-  // server-side distribution rights record or an approved IMDb-ID allowlist entry.
+  let resolvedId = String(
+    imdbId ||
+    (/^tt\d{5,12}$/i.test(id) ? id : "") ||
+    (local as any)?.imdb_id ||
+    (local as any)?.imdbId ||
+    ""
+  ).toLowerCase();
+  if (!isImdbId(resolvedId) && title) {
+    const match = await resolveImdbTitle(title, String((local as any)?.year || ""), requestedType);
+    if (match?.imdbId) resolvedId = match.imdbId.toLowerCase();
+  }
+  if (provider === "vidsrc" && process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && isImdbId(resolvedId)) {
+    const tv = isTvType(requestedType);
+    const episodePath = tv ? `/${Number(season || 1)}/${Number(episode || 1)}` : "";
+    return NextResponse.json({
+      available: true,
+      playback_verified: false,
+      provider: "vidsrc",
+      format: "embed",
+      player_url: `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(resolvedId)}${episodePath}`,
+      content_id: resolvedId,
+      kind: tv ? "tv" : "movie",
+      season: tv ? Number(season || 1) : undefined,
+      episode: tv ? Number(episode || 1) : undefined,
+      title: (local as any)?.title || title || undefined,
+      source: "vidsrc",
+      notice: "Vidsrc embed selected. Stream availability is confirmed by the embedded player.",
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+  // BingeAPI is the primary embed provider. Its iframe accepts IMDb IDs directly
+  // and reports stream availability in-player.
   if (
+    provider !== "vidsrc" &&
     process.env.STREAMIVIO_BINGEAPI_ENABLED !== "false" &&
-    isImdbId(resolvedId) &&
-    bingeApiAuthorized
+    isImdbId(resolvedId)
   ) {
     const tv = isTvType(requestedType);
     return NextResponse.json({
@@ -128,6 +150,26 @@ export async function GET(request: NextRequest) {
   if (isImdbId(resolvedId)) {
     const resolved = await resolveConfiguredSource(resolvedId);
     if (resolved) return NextResponse.json({ available: true, playback_verified: false, ...resolved, content_id: resolvedId, title: (local as any)?.title || title || undefined, source: "streamivio-authorised-resolver", notice: "The configured source still requires an end-to-end playback check." }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && isImdbId(resolvedId)) {
+    const tv = isTvType(requestedType);
+    const episodePath = tv ? `/${Number(season || 1)}/${Number(episode || 1)}` : "";
+    const playerUrl = `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(resolvedId)}${episodePath}`;
+    return NextResponse.json({
+      available: true,
+      playback_verified: false,
+      provider: "vidsrc",
+      format: "embed",
+      player_url: playerUrl,
+      content_id: resolvedId,
+      kind: tv ? "tv" : "movie",
+      season: tv ? Number(season || 1) : undefined,
+      episode: tv ? Number(episode || 1) : undefined,
+      title: (local as any)?.title || title || undefined,
+      source: "vidsrc",
+      notice: "Vidsrc embed selected. Stream availability is confirmed by the embedded player.",
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 
   return NextResponse.json({

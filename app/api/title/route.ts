@@ -72,11 +72,27 @@ const isRecord = (value: unknown): value is AnyRecord =>
 function projectDetails(base: AnyRecord, metadata?: AnyRecord | null) {
   const source = metadata ?? {};
   const title = base.title || base.name || firstText(source, ["title", "Title", "name", "Name", "titleText"]) || "";
+  const sourceId = firstText(source, ["id"]);
+  const imdbId = firstText(source, ["imdbID", "imdb_id", "imdbId"]) ||
+    (/^tt\d+$/i.test(sourceId) ? sourceId : "") ||
+    base.imdbID || base.imdb_id || base.imdbId || null;
   const overview = firstText(source, ["overview", "description", "plot", "Plot", "synopsis", "plotOutline", "storyline"]) ||
     base.overview || base.description || "";
   const sourcePoster = firstText(source, ["poster_url", "poster", "Poster", "image", "imageUrl", "primaryImage"]);
   const poster = (sourcePoster && isAllowedMetadataImage(sourcePoster) ? sourcePoster : "") ||
     base.poster_url || base.poster || null;
+  const sourceBackdrop = firstText(source, ["backdrop", "background", "banner", "backdrop_url", "backdrop_path"]);
+  const backdrop = sourceBackdrop && sourceBackdrop.startsWith("/")
+    ? "https://image.tmdb.org/t/p/original" + sourceBackdrop
+    : sourceBackdrop ||
+      (imdbId && /^tt\d+$/i.test(imdbId) ? "https://images.metahub.space/background/medium/" + imdbId + "/img" : null) ||
+      base.backdrop ||
+      null;
+  const sourceLogo = firstText(source, ["logo", "logo_url"]);
+  const logo = sourceLogo ||
+    (imdbId && /^tt\d+$/i.test(imdbId) ? "https://images.metahub.space/logo/medium/" + imdbId + "/img" : null) ||
+    base.logo ||
+    null;
   const genres = textArray(source.genres ?? source.genre ?? source.Genre).length ? textArray(source.genres ?? source.genre ?? source.Genre) : (base.genres ?? []);
   const country = textArray(source.country ?? source.countries ?? source.Country).length ? textArray(source.country ?? source.countries ?? source.Country) : (base.country ?? []);
   const directors = textArray(source.directors ?? source.director);
@@ -89,10 +105,6 @@ function projectDetails(base: AnyRecord, metadata?: AnyRecord | null) {
   const year = rawYear.match(/\d{4}/)?.[0] || base.year || "";
   const contentRating = firstText(source, ["contentRating", "age_rating", "rated", "Rated", "certificate"]) || base.contentRating || base.ageRating || null;
   const runtime = firstText(source, ["runtime", "runtimeStr", "duration", "length"]) || base.runtime || null;
-  const sourceId = firstText(source, ["id"]);
-  const imdbId = firstText(source, ["imdbID", "imdb_id", "imdbId"]) ||
-    (/^tt\d+$/i.test(sourceId) ? sourceId : "") ||
-    base.imdbID || base.imdb_id || base.imdbId || null;
   const tmdbId = firstText(source, ["tmdb_id", "tmdbId", "tmdbID"]) ||
     (/^\d{1,12}$/.test(sourceId) ? sourceId : "") ||
     base.tmdb_id || base.tmdbId || null;
@@ -111,6 +123,9 @@ function projectDetails(base: AnyRecord, metadata?: AnyRecord | null) {
     country,
     poster,
     poster_url: poster,
+    backdrop,
+    background: backdrop,
+    logo,
     contentRating,
     ageRating: contentRating,
     runtime,
@@ -121,7 +136,7 @@ function projectDetails(base: AnyRecord, metadata?: AnyRecord | null) {
     imdb_id: imdbId,
     tmdbId,
     tmdb_id: tmdbId,
-    source: firstText(source, ["source"]) || (metadata ? "IMDb metadata + Streamivio catalog" : (base.source || "Streamivio Library")),
+    source: base.type === "game" ? (base.source || "Ported 2 Browser") : "Streamivio Library",
     playback_available: Boolean(base.playback_available ?? base.video_url),
   };
 }
@@ -180,17 +195,18 @@ export async function GET(request: NextRequest) {
     year: game.year,
     genres: game.genres,
     country: [],
-    source: "Local Games Catalog",
+    source: "Ported 2 Browser",
     type: "game",
     platforms: game.platforms,
     developer: game.developer,
     publisher: game.publisher,
-    officialUrl: game.officialUrl ?? null,
-    gameUrl: game.officialUrl ?? null,
+    officialUrl: game.playableUrl,
+    gameUrl: game.playableUrl,
+    listingUrl: game.listingUrl,
     contentRating: game.ageRating,
     ageRating: game.ageRating,
-    poster: null,
-    poster_url: null,
+    poster: game.poster,
+    poster_url: game.poster,
     playback_available: false,
   } : {
     id: id || imdbId || tmdbId || undefined,
