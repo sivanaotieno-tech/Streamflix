@@ -10,6 +10,7 @@ import requests
 from requests.exceptions import RequestException
 
 from catalog import CatalogUnavailable, fetch_titles, get_catalog, get_categories, get_featured, get_genres, normalize
+from spotify_scraper import SpotifyClient
 
 IMDB_ID_PATTERN = re.compile(r"^tt\d+$")
 IMDB_TYPES = {"movie", "tv"}
@@ -55,6 +56,60 @@ class MetadataHandler(BaseHTTPRequestHandler):
         if path == "/health":
             self.send_json(HTTPStatus.OK, {"status": "ok", "database": "local-json", "supabase": False})
             return
+        if path == "/music-scrape":
+            q = query.get("q", [""])[0].strip()[:100]
+            requested_types = query.get("type", ["track,album,artist,playlist"])[0]
+            allowed_types = {"track", "album", "artist", "playlist"}
+            types = tuple(value for value in requested_types.split(",") if value in allowed_types)
+            if len(q) < 2:
+                self.send_json(HTTPStatus.OK, {"results": [], "source": "SpotifyScraper"})
+                return
+            if not types:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Choose a valid Spotify category"})
+                return
+            try:
+                with SpotifyClient() as client:
+                    matches = client.search(q, types=types, limit=8)
+                results = []
+                for kind in types:
+                    collection = getattr(matches, kind + "s", []) or []
+                    for item in collection:
+                        raw = item.to_dict() if hasattr(item, "to_dict") else {}
+                        item_id = raw.get("id") or getattr(item, "id", None)
+                        name = raw.get("name") or getattr(item, "name", None)
+                        if not item_id or not name:
+                            continue
+                        artists = raw.get("artists") or []
+                        artist_names = [
+                            artist.get("name") if isinstance(artist, dict) else getattr(artist, "name", "")
+                            for artist in artists
+                        ]
+                        album = raw.get("album") or {}
+                        images = raw.get("images") or (album.get("images", []) if isinstance(album, dict) else [])
+                        image = ""
+                        if isinstance(images, list) and images:
+                            first_image = images[0]
+                            image = first_image.get("url", "") if isinstance(first_image, dict) else str(first_image)
+                        elif isinstance(raw.get("image"), str):
+                            image = raw.get("image")
+                        spotify_url = "https://open.spotify.com/" + kind + "/" + str(item_id)
+                        results.append({
+                            "id": str(item_id),
+                            "type": kind,
+                            "name": str(name),
+                            "artists": [str(value) for value in artist_names if value],
+                            "image": image,
+                            "spotifyUrl": spotify_url,
+                            "embedUrl": "https://open.spotify.com/embed/" + kind + "/" + str(item_id) if kind in {"track", "album", "playlist"} else "",
+                            "previewUrl": raw.get("preview_url") or raw.get("previewUrl") or "",
+                            "source": "scraper",
+                        })
+                self.send_json(HTTPStatus.OK, {"results": results, "source": "SpotifyScraper"})
+                return
+            except Exception as error:
+                print(f"Spotify scraper failed: {error}", file=sys.stderr, flush=True)
+                self.send_json(HTTPStatus.BAD_GATEWAY, {"results": [], "source": "SpotifyScraper", "error": "Spotify's public music data could not be fetched right now"})
+                return
         try:
             if path == "/catalog":
                 self.send_json(HTTPStatus.OK, get_catalog(query))
