@@ -668,3 +668,10 @@ a:focus-visible {
   .site-manga-link span { display: none; }
   .site-search-form input { width: 112px !important; }
 }
+
+@media (max-width: 420px) {
+  .site-topbar { gap: 5px !important; }
+  .site-topbar-actions { gap: 5px !important; }
+  .site-search-form input { width: 88px !important; }
+  .site-manga-link { width: 36px; height: 36px; }
+}
