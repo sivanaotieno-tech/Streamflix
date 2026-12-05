@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Search, Music2, ExternalLink, Play } from "lucide-react";
 
-type SpotifyResult = { id: string; type: "track" | "album" | "artist" | "playlist"; name: string; artists: string[]; image: string; spotifyUrl: string; embedUrl: string };
+type SpotifyResult = { id: string; type: "track" | "album" | "artist" | "playlist"; name: string; artists: string[]; image: string; spotifyUrl: string; embedUrl: string; source?: string };
 
 export default function MusicPage() {
   const [query, setQuery] = useState("");
@@ -19,10 +19,29 @@ export default function MusicPage() {
     if (query.trim().length < 2) { setError("Enter at least two characters."); return; }
     setLoading(true); setError(""); setSearched(true);
     try {
-      const response = await fetch("/api/music/search?q=" + encodeURIComponent(query.trim()), { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Spotify search failed.");
-      setResults(Array.isArray(data.results) ? data.results : []);
+      const encoded = encodeURIComponent(query.trim());
+      const [apiAttempt, scraperAttempt] = await Promise.allSettled([
+        fetch("/api/music/search?q=" + encoded, { cache: "no-store" }).then(async response => {
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Spotify API search failed.");
+          return Array.isArray(data.results) ? data.results.map((item: SpotifyResult) => ({ ...item, source: "api" })) : [];
+        }),
+        fetch("/music-scrape?q=" + encoded, { cache: "no-store" }).then(async response => {
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Spotify scraper search failed.");
+          return Array.isArray(data.results) ? data.results as SpotifyResult[] : [];
+        })
+      ]);
+      const apiResults = apiAttempt.status === "fulfilled" ? apiAttempt.value : [];
+      const scrapedResults = scraperAttempt.status === "fulfilled" ? scraperAttempt.value : [];
+      const merged = [...apiResults, ...scrapedResults];
+      const unique = merged.filter((item, index, all) =>
+        item.id && all.findIndex(other => other.id === item.id && other.type === item.type) === index
+      );
+      setResults(unique);
+      if (!unique.length && apiAttempt.status === "rejected" && scraperAttempt.status === "rejected") {
+        throw new Error("Spotify search sources are temporarily unavailable. Please try again.");
+      }
       setSelected(null);
     } catch (e) { setResults([]); setError(e instanceof Error ? e.message : "Spotify search failed."); }
     finally { setLoading(false); }
@@ -37,7 +56,7 @@ export default function MusicPage() {
       <div className="mb-8 rounded-3xl border border-[#1ed760]/20 bg-gradient-to-br from-[#12351f] via-[#101a18] to-[#090b10] p-7 sm:p-10">
         <div className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-[.2em] text-[#1ed760]"><Music2 className="h-4 w-4"/> Streamivio Music</div>
         <h1 className="max-w-3xl text-3xl font-black tracking-tight sm:text-5xl">Find your next soundtrack.</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-300 sm:text-base">Discover tracks, albums, artists and playlists from Spotify. Play supported content in the embedded Spotify player.</p>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-300 sm:text-base">Discover tracks, albums, artists and playlists using Spotify search and public-page metadata together. Play supported content in the embedded Spotify player.</p>
         <form onSubmit={search} className="mt-7 flex max-w-2xl gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-white/15 bg-black/30 px-4"><Search className="h-5 w-5 shrink-0 text-zinc-400"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search songs, artists, albums..." className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none" aria-label="Search Spotify"/></label>
           <button disabled={loading} className="rounded-xl bg-[#1ed760] px-5 py-3 text-sm font-bold text-black disabled:opacity-60">{loading ? "Searching…" : "Search"}</button>
