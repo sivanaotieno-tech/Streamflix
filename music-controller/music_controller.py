@@ -57,7 +57,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         origin = self.headers.get("Origin", "")
-        if origin not in ALLOWED_ORIGINS and not origin.endswith(".vercel.app"):
+        if origin not in ALLOWED_ORIGINS and not origin_allowed(origin):
             self.send_json(403, {"error": "Origin not allowed"})
             return
         self.send_json(204, {})
@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         origin = self.headers.get("Origin", "")
-        if origin and origin not in ALLOWED_ORIGINS and not origin.endswith(".vercel.app"):
+        if origin and origin not in ALLOWED_ORIGINS and not origin_allowed(origin):
             self.send_json(403, {"error": "Origin not allowed"})
             return
         if self.path != "/control":
