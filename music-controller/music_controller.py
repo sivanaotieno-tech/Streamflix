@@ -33,6 +33,13 @@ def press_media_key(vk):
     user32.keybd_event(vk, 0, KEYEVENTF_KEYUP, 0)
 
 
+def origin_allowed(origin):
+    if origin in ALLOWED_ORIGINS:
+        return True
+    # Permit this Streamivio Vercel project only, not every *.vercel.app site.
+    return origin.startswith("https://streamivio-") and origin.endswith("-sivanaotieno-techs-projects.vercel.app")
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
@@ -42,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS, GET")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         origin = self.headers.get("Origin", "")
-        if origin in ALLOWED_ORIGINS or origin.endswith(".vercel.app"):
+        if origin in ALLOWED_ORIGINS or origin_allowed(origin):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.end_headers()
