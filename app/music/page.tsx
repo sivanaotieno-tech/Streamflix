@@ -55,7 +55,7 @@ export default function MusicPage() {
       if (!response.ok) throw new Error(data.error || "Controller did not accept the command.");
       setControllerMessage("Sent " + command.replace("_", "/") + " to your Windows media player.");
     } catch {
-      setControllerMessage("Controller not detected. On your Windows PC, run music-controller\start-controller.bat and allow the local connection.");
+      setControllerMessage("Controller not detected. On your Windows PC, run music-controller/start-controller.bat and allow the local connection.");
     }
   }
 
