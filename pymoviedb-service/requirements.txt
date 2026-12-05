@@ -1,2 +1,2 @@
 requests>=2.31,<3
-spotifyscraper>=3.9.2,<4
+spotapi>=2.1,<3
