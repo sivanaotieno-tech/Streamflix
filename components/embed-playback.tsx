@@ -8,7 +8,7 @@ export default function EmbedPlayback({id,kind,season=1,episode=1,audio="sub"}:{
  useEffect(()=>{if(format!=="hls"||!url||!video.current)return;const v=video.current;let h:any,s:HTMLScriptElement|null=null;const attach=()=>{const H=(window as any).Hls;if(H?.isSupported()){h=new H();h.loadSource(url);h.attachMedia(v);}else v.src=url;};if((window as any).Hls)attach();else{s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js";s.onload=attach;document.head.appendChild(s);}return()=>{h?.destroy();if(s?.parentNode)s.parentNode.removeChild(s);};},[format,url]);
  if(loading)return <main className="grid min-h-screen place-items-center bg-black text-white">Connecting Streamivio player…</main>;
  if(err)return <main className="grid min-h-screen place-items-center bg-black p-8 text-center text-amber-200">{err}</main>;
- if(format==="bingeapi"&&approvedId)return <div className="min-h-screen bg-black p-2 sm:p-4"><BingePlayer title={id} id={approvedId} kind={kind==="movie"?"movie":"tv"} distributionAuthorized={true} season={season} episode={episode}/></div>;
+ if(format==="bingeapi"&&approvedId)return <div className="min-h-screen bg-black p-2 sm:p-4"><BingePlayer title={id} id={approvedId} kind={kind==="movie"?"movie":"tv"} playbackEnabled={true} season={season} episode={episode}/></div>;
  if(format==="embed")return <iframe src={url} title="Streamivio embed" className="h-screen w-full bg-black" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen/>;
  return <div className="grid min-h-screen place-items-center bg-black"><video ref={video} src={format==="mp4"?url:undefined} controls autoPlay playsInline className="max-h-screen w-full"/></div>;
 }
