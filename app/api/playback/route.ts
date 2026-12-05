@@ -97,11 +97,11 @@ export async function GET(request: NextRequest) {
     ""
   ).toLowerCase();
   const resolvedTmdbId = String(tmdbId || (local as any)?.tmdb_id || (local as any)?.tmdbId || (/^\d{1,12}$/.test(id) ? id : "")).trim();
-  const bingeContentId = isImdbId(resolvedId) ? resolvedId : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
   if (!isImdbId(resolvedId) && title) {
     const match = await resolveImdbTitle(title, String((local as any)?.year || ""), requestedType);
     if (match?.imdbId) resolvedId = match.imdbId.toLowerCase();
   }
+  const bingeContentId = isImdbId(resolvedId) ? resolvedId : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
   if (provider === "vidsrc" && process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && isImdbId(resolvedId)) {
     const tv = isTvType(requestedType);
     const episodePath = tv ? `/${Number(season || 1)}/${Number(episode || 1)}` : "";
