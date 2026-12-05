@@ -7,7 +7,7 @@ type Props = {
   title: string;
   id: string;
   kind: "movie" | "tv";
-  distributionAuthorized: boolean;
+  playbackEnabled: boolean;
   season?: number;
   episode?: number;
   onFallback?: () => void;
@@ -15,7 +15,7 @@ type Props = {
 };
 
 /** BingeAPI iframe wrapper. The caller must receive server-side playback approval first. */
-export default function BingePlayer({ title, id, kind, distributionAuthorized, season = 1, episode = 1, onFallback, kidsAllowed = false }: Props) {
+export default function BingePlayer({ title, id, kind, playbackEnabled, season = 1, episode = 1, onFallback, kidsAllowed = false }: Props) {
   const [error, setError] = useState("");
   const [profileReady, setProfileReady] = useState(false);
   const [kidsProfile, setKidsProfile] = useState(false);
@@ -40,7 +40,7 @@ export default function BingePlayer({ title, id, kind, distributionAuthorized, s
   }, []);
 
   const src = useMemo(() => {
-    if (!distributionAuthorized || !validId || (kind === "tv" && !validEpisode)) return "";
+    if (!playbackEnabled || !validId || (kind === "tv" && !validEpisode)) return "";
     const path = kind === "movie"
       ? `/embed/movie/${encodeURIComponent(normalizedId)}`
       : `/embed/tv/${encodeURIComponent(normalizedId)}/${season}/${episode}`;
@@ -54,7 +54,7 @@ export default function BingePlayer({ title, id, kind, distributionAuthorized, s
       servers: "81,80,94,85,87,86,93,84,82,88,92,91",
     });
     return `https://bingeapi.st${path}?${options.toString()}`;
-  }, [distributionAuthorized, validId, validEpisode, normalizedId, kind, season, episode]);
+  }, [playbackEnabled, validId, validEpisode, normalizedId, kind, season, episode]);
 
   useEffect(() => {
     setError("");
@@ -72,8 +72,8 @@ export default function BingePlayer({ title, id, kind, distributionAuthorized, s
     return () => window.removeEventListener("message", onMessage);
   }, [src]);
 
-  if (!distributionAuthorized) {
-    return <div className="flex aspect-video items-center justify-center rounded-2xl border border-white/10 bg-black p-6 text-center text-sm text-zinc-400">Playback is available only after Streamivio verifies distribution approval for this title.</div>;
+  if (!playbackEnabled) {
+    return <div className="flex aspect-video items-center justify-center rounded-2xl border border-white/10 bg-black p-6 text-center text-sm text-zinc-400">BingeAPI playback has not been enabled for this title.</div>;
   }
   if (!profileReady) {
     return <div role="status" className="flex aspect-video items-center justify-center rounded-2xl border border-white/10 bg-black p-6 text-sm text-zinc-400">Checking family profile settings…</div>;
@@ -82,7 +82,7 @@ export default function BingePlayer({ title, id, kind, distributionAuthorized, s
     return <div role="alert" className="flex aspect-video items-center justify-center rounded-2xl border border-amber-500/20 bg-black p-6 text-center text-sm text-amber-200">This title is not available in the kids profile.</div>;
   }
   if (!validId || (kind === "tv" && !validEpisode)) {
-    return <div role="alert" className="rounded-xl bg-red-950/40 p-4 text-sm text-red-200">A valid IMDb ID and episode selection are required for BingeAPI.</div>;
+    return <div role="alert" className="rounded-xl bg-red-950/40 p-4 text-sm text-red-200">A valid IMDb or TMDB ID and episode selection are required for BingeAPI.</div>;
   }
 
   return (
