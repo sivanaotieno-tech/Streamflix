@@ -569,9 +569,10 @@ export default function Home(){
     setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");
     const kind:"movie"|"tv"=isTvItem(target)?"tv":"movie";
     const resolvedImdbId=String(target.imdbId||target.imdb_id||target.imdbID||titleDetails?.imdbId||titleDetails?.imdb_id||titleDetails?.imdbID||"");
+    const resolvedTmdbId=String(target.tmdbId||target.tmdb_id||titleDetails?.tmdbId||titleDetails?.tmdb_id||"");
     try{
       // Prefer authorized catalog URLs; otherwise ask the server to resolve a known title ID.
-      const playbackParams=new URLSearchParams({id:String(target.id),title:String(target.title||target.name||""),type:String(target.type||target.media_type||(isGameItem(target)?"game":"movie")),imdb_id:resolvedImdbId});
+      const playbackParams=new URLSearchParams({id:String(target.id),title:String(target.title||target.name||""),type:String(target.type||target.media_type||(isGameItem(target)?"game":"movie")),imdb_id:resolvedImdbId,tmdb_id:resolvedTmdbId});
       if(kind==="tv"&&season.trim()&&episode.trim()){playbackParams.set("season",season);playbackParams.set("episode",episode);}
       if(startAt.trim())playbackParams.set("startAt",startAt.trim());
       const response=await fetch("/api/playback?"+playbackParams.toString(),{cache:"no-store"});
@@ -1008,6 +1009,7 @@ export default function Home(){
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
         {playbackFormat==="bingeapi"?<div className="h-full w-full overflow-y-auto p-2 sm:p-4"><BingePlayer title={String(selected.title||selected.name||"Now playing")} id={bingeApiId} kind={isTvItem(selected)?"tv":"movie"} distributionAuthorized={Boolean(bingeApiId)} kidsAllowed={isKidsSafe(selected)} season={Math.max(1,Number(season)||1)} episode={Math.max(1,Number(episode)||1)} onFallback={()=>{
+          if(!/^tt\\d{5,12}$/i.test(bingeApiId))return;
           const tv=isTvItem(selected);
           const episodePath=tv?`/${Math.max(1,Number(season)||1)}/${Math.max(1,Number(episode)||1)}`:"";
           setPlaybackUrl(`https://vidsrc.sh/embed/${tv?"tv":"movie"}/${encodeURIComponent(bingeApiId)}${episodePath}`);
