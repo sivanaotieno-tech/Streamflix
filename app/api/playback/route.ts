@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
   const title = cleanParam(params.get("title"));
   const requestedType = cleanParam(params.get("type") || "movie").toLowerCase();
   const imdbId = cleanParam(params.get("imdb_id") || params.get("imdbId"));
+  const tmdbId = cleanParam(params.get("tmdb_id") || params.get("tmdbId"));
   const season = cleanParam(params.get("season"));
   const episode = cleanParam(params.get("episode"));
   const provider = cleanParam(params.get("provider")).toLowerCase();
@@ -122,7 +123,7 @@ export async function GET(request: NextRequest) {
   if (
     provider !== "vidsrc" &&
     process.env.STREAMIVIO_BINGEAPI_ENABLED !== "false" &&
-    isImdbId(resolvedId)
+    Boolean(bingeContentId)
   ) {
     const tv = isTvType(requestedType);
     return NextResponse.json({
@@ -130,7 +131,7 @@ export async function GET(request: NextRequest) {
       playback_verified: false,
       provider: "bingeapi",
       format: "bingeapi",
-      content_id: resolvedId,
+      content_id: bingeContentId,
       kind: tv ? "tv" : "movie",
       season: tv ? Number(season || 1) : undefined,
       episode: tv ? Number(episode || 1) : undefined,
@@ -177,5 +178,6 @@ export async function GET(request: NextRequest) {
     playback_verified: false,
     error: "No authorised playback provider is configured for this title. Add a verified rights record and approve its IMDb ID for BingeAPI, or configure an authorised MP4/HLS source.",
     metadata_id: isImdbId(resolvedId) ? resolvedId : undefined,
+    tmdb_id: /^\\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : undefined,
   }, { status: 404, headers: { "Cache-Control": "no-store" } });
 }
