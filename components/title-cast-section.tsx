@@ -45,19 +45,19 @@ function CastPortrait({ member }: { member: CastMember }) {
     return () => controller.abort();
   }, [member.imageUrl, member.name]);
   if (imageUrl && !failed) {
-    return <img src={"/api/poster/image?url=" + encodeURIComponent(imageUrl)} alt={member.name + " portrait"} loading="lazy" onError={() => setFailed(true)} className="h-9 w-9 shrink-0 rounded-full object-cover" />;
+    return <img src={"/api/poster/image?url=" + encodeURIComponent(imageUrl)} alt={member.name + " portrait"} loading="lazy" onError={() => setFailed(true)} className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-white/10" />;
   }
-  return <div aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-xs font-semibold text-zinc-300">{member.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div>;
+  return <div aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-sm font-bold text-zinc-300 ring-1 ring-white/10">{member.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div>;
 }
 
 export function CastMemberGallery({ members }: { members: CastMember[] }) {
   if (!members.length) return null;
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {members.slice(0, 12).map((member) => (
-        <li key={member.name} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] p-2">
+        <li key={member.name} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.035] p-3 transition hover:border-sky-300/30 hover:bg-white/[0.06]">
           <CastPortrait member={member} />
-          <span className="min-w-0 truncate text-sm text-zinc-200">{member.name}</span>
+          <span className="min-w-0 truncate text-sm font-semibold text-zinc-100">{member.name}</span>
         </li>
       ))}
     </ul>
