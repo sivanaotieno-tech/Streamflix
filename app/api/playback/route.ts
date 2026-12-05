@@ -96,8 +96,8 @@ export async function GET(request: NextRequest) {
     (local as any)?.imdbId ||
     ""
   ).toLowerCase();
-  const resolvedTmdbId = String(tmdbId || (local as any)?.tmdb_id || (local as any)?.tmdbId || (/^\\d{1,12}$/.test(id) ? id : "")).trim();
-  const bingeContentId = isImdbId(resolvedId) ? resolvedId : (/^\\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
+  const resolvedTmdbId = String(tmdbId || (local as any)?.tmdb_id || (local as any)?.tmdbId || (/^\d{1,12}$/.test(id) ? id : "")).trim();
+  const bingeContentId = isImdbId(resolvedId) ? resolvedId : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
   if (!isImdbId(resolvedId) && title) {
     const match = await resolveImdbTitle(title, String((local as any)?.year || ""), requestedType);
     if (match?.imdbId) resolvedId = match.imdbId.toLowerCase();
@@ -180,6 +180,6 @@ export async function GET(request: NextRequest) {
     playback_verified: false,
     error: "No authorised playback provider is configured for this title. Add a verified rights record and approve its IMDb ID for BingeAPI, or configure an authorised MP4/HLS source.",
     metadata_id: isImdbId(resolvedId) ? resolvedId : undefined,
-    tmdb_id: /^\\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : undefined,
+    tmdb_id: /^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : undefined,
   }, { status: 404, headers: { "Cache-Control": "no-store" } });
 }
