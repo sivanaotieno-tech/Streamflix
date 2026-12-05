@@ -14,7 +14,7 @@ from spotapi import Public
 
 from catalog import CatalogUnavailable, fetch_titles, get_catalog, get_categories, get_featured, get_genres, normalize
 
-IMDB_ID_PATTERN = re.compile(r"^tt\\d+$")
+IMDB_ID_PATTERN = re.compile(r"^tt\d+$")
 IMDB_TYPES = {"movie", "tv"}
 IMDB_GENRES = {
     "action", "adventure", "animation", "biography", "comedy", "crime",
