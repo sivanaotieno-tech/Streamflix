@@ -48,6 +48,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS, GET")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
         origin = self.headers.get("Origin", "")
         if origin in ALLOWED_ORIGINS or origin_allowed(origin):
             self.send_header("Access-Control-Allow-Origin", origin)
@@ -60,7 +61,7 @@ class Handler(BaseHTTPRequestHandler):
         if origin not in ALLOWED_ORIGINS and not origin_allowed(origin):
             self.send_json(403, {"error": "Origin not allowed"})
             return
-        self.send_json(204, {})
+        self.send_json(200, {})
 
     def do_GET(self):
         if self.path == "/health":
