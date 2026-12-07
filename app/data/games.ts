@@ -15,6 +15,20 @@ export type GameRecord = {
 
 export const gamesCatalog: GameRecord[] = [
   {
+    id: "metro-vice",
+    title: "Metro Vice",
+    overview: "An original open-city driving game made for Streamivio. Explore the neon-lit grid, steer through downtown, use nitro, and clear checkpoint runs. Works with keyboard and mobile touch controls.",
+    year: "2026",
+    genres: ["Open City", "Driving", "Arcade"],
+    platforms: ["Web browser", "Windows PC"],
+    developer: "Streamivio",
+    publisher: "Streamivio",
+    ageRating: "E",
+    poster: "/games/metro-vice/poster.svg",
+    listingUrl: "/games/metro-vice/",
+    playableUrl: "/games/metro-vice/"
+  },
+  {
     id: "game-2048",
     title: "2048",
     overview: "Join matching numbered tiles, combine them, and try to reach 2048. This original browser-native game is open source.",
