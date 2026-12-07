@@ -1,0 +1,19 @@
+{
+  "name": "streamivio-metro-vice",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Metro Vice — Streamivio Original",
+  "main": "main.cjs",
+  "scripts": { "dist:win": "electron-builder --win nsis zip" },
+  "devDependencies": { "electron": "^36.0.0", "electron-builder": "^26.0.12" },
+  "build": {
+    "appId": "com.streamivio.metrovice",
+    "productName": "Streamivio Metro Vice",
+    "directories": { "output": "dist" },
+    "files": ["main.cjs"],
+    "extraResources": [{ "from": "../public/games/metro-vice/index.html", "to": "game/index.html" }],
+    "extraMetadata": { "main": "main.cjs" },
+    "win": { "target": ["nsis", "zip"] },
+    "nsis": { "oneClick": true, "perMachine": false, "allowToChangeInstallationDirectory": true }
+  }
+}
