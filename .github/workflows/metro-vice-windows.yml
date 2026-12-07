@@ -1,0 +1,29 @@
+name: Build Metro Vice for Windows
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "public/games/metro-vice/**"
+      - "desktop/**"
+      - ".github/workflows/metro-vice-windows.yml"
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+      - name: Build Windows installer and portable ZIP
+        working-directory: desktop
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Streamivio-Metro-Vice-Windows
+          path: desktop/dist/*
+          if-no-files-found: error
