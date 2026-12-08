@@ -134,7 +134,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .figma-side-rail .figma-side-avatar{overflow:hidden;background:#312e81;color:white}
   .figma-side-rail .figma-side-avatar img{width:100%;height:100%;object-fit:cover}
   .site-topbar{right:80px!important;padding-left:clamp(24px,3vw,52px)!important;padding-right:clamp(24px,3vw,52px)!important}
-  main > [class~="h-[68px]"] { margin-right: 80px; }
   main>.hero-shell{margin-right:80px!important}
   main>.relative.z-10{margin-right:80px!important}
   main>section.relative{margin-right:104px!important}
@@ -163,7 +162,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     padding-left: clamp(24px, 3vw, 52px) !important;
     padding-right: clamp(24px, 3vw, 52px) !important;
   }
-  main > [class~="h-[68px]"] { margin-left: 80px !important; }
   main > .hero-shell,
   main > .relative.z-10,
   main > section.relative {
@@ -378,36 +376,6 @@ main {
 .site-topbar-actions {
   flex-shrink: 0;
   gap: clamp(6px, .7vw, 12px) !important;
-}
-
-.site-topbar input {
-  width: 7rem !important;
-}
-
-@media (min-width: 640px) {
-  .site-topbar input {
-    width: 12rem !important;
-  }
-}
-
-@media (min-width: 1024px) {
-  .site-topbar input {
-    width: 16rem !important;
-  }
-}
-
-@media (min-width: 1536px) {
-  .site-primary-nav {
-    display: flex !important;
-  }
-}
-
-@media (max-width: 640px) {
-  .site-topbar {
-    column-gap: 8px !important;
-    padding-left: 12px !important;
-    padding-right: 12px !important;
-  }
 }
 
 .site-primary-nav button,
@@ -652,8 +620,6 @@ a:focus-visible {
 }
 .title-detail-cast { clear: both; }
 .title-detail-cast li { min-height: 78px; }
-.site-manga-link { margin-right: 4px; }
-.site-search-form { min-width: 0; margin-left: 4px; }
 @media (max-width: 640px) {
   .title-detail-overview {
     grid-template-columns: 104px minmax(0, 1fr);
@@ -664,19 +630,72 @@ a:focus-visible {
   .title-detail-actions { gap: 8px; }
   .title-detail-actions a,
   .title-detail-actions button { min-height: 40px; padding: 9px 12px; font-size: 12px; }
-  .site-manga-link { padding-left: 9px !important; padding-right: 9px !important; }
-  .site-manga-link span { display: none; }
-  .site-search-form input { width: 112px !important; }
 }
 
-@media (max-width: 420px) {
-  .site-topbar { gap: 5px !important; }
-  .site-topbar-actions { gap: 5px !important; }
-  .site-search-form input { width: 88px !important; }
-  .site-manga-link { width: 36px; height: 36px; }
+/* Header, hero and navigation sizing from 320px phones to television widths. */
+.site-topbar-spacer { height: 76px; }
+.site-primary-nav { flex: 0 0 auto !important; }
+.site-topbar-actions { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+.site-search-form { flex: 0 1 16rem; min-width: 0; }
+.site-topbar .site-search-form input { width: 100%; min-width: 0; }
+
+/* Icon-only shortcuts until there is room for their labels. */
+@media (max-width: 1279px), (min-width: 1536px) and (max-width: 1799px) {
+  .site-music-link, .site-manga-link { width: 40px; padding: 0 !important; }
+  .site-music-link span, .site-manga-link span { display: none; }
 }
 
+@media (max-width: 1023px) {
+  .site-topbar-spacer { height: 64px; }
+}
+
+/* Phones: two rows, so search gets real width and nothing is pushed off screen. */
 @media (max-width: 640px) {
-  .site-music-link { width: 36px; height: 36px; padding-left: 8px !important; padding-right: 8px !important; }
-  .site-music-link span { display: none; }
+  .site-topbar {
+    height: 112px !important;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 6px !important;
+    padding: 0 12px !important;
+  }
+  .site-topbar::after { content: ""; order: 2; flex-basis: 100%; height: 0; margin-top: -6px; }
+  .site-topbar-spacer { height: 112px; }
+  .site-topbar-actions { display: contents; }
+  .site-topbar-actions > * { order: 1; }
+  .site-topbar-actions > .site-music-link { margin-left: auto; }
+  .site-topbar-actions > .site-search-form { order: 3; flex: 1 1 0; }
+  .site-topbar-actions > .site-subscribe-link { order: 4; }
+}
+
+/* Narrow screens: the countdown sits under the featured title instead of covering it. */
+@media (max-width: 767px) {
+  main > .hero-shell {
+    display: flex;
+    flex-direction: column;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  main > .hero-shell .hero-content { height: auto; min-height: 340px; padding: 80px 16px 20px !important; }
+  main > .hero-shell aside {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 12px 16px;
+  }
+}
+
+/* Smallest phones: keep the whole first header row on one line. */
+@media (max-width: 380px) {
+  .site-topbar { gap: 4px !important; padding: 0 8px !important; }
+  .site-topbar > button:first-child > * { font-size: 16px !important; }
+  .site-topbar-actions > .site-music-link, .site-topbar-actions > .site-manga-link { width: 34px; }
+  .site-topbar-actions > button { padding-left: 8px; padding-right: 8px; }
+}
+
+/* Keep the home shelves clear of the desktop side rail. */
+@media (min-width: 1024px) {
+  main > .top-movie-banner { margin-left: 80px !important; max-width: min(1700px, calc(100% - 80px)) !important; }
+  main > section.relative { margin-left: 96px !important; margin-right: 16px !important; }
 }
