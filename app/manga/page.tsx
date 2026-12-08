@@ -14,6 +14,7 @@ type RemoteManga = {
   volumes?: number;
   rating?: number;
   chapter?: number;
+  sourceUrl?: string;
 };
 type ApiResponse = { data?: RemoteManga[]; count?: number; detail?: string };
 
