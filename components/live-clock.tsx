@@ -12,8 +12,11 @@ export function LiveClock() {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed left-4 top-[76px] z-[30] rounded-full border border-white/10 bg-black/55 px-3 py-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm">
-      <span className="font-mono text-[10px] font-semibold tracking-[0.18em] text-sky-200 sm:text-xs">
+    <div
+      aria-label="Local time"
+      className="pointer-events-none fixed left-[92px] top-[84px] z-[20] w-fit rounded-full border border-white/10 bg-black/65 px-3 py-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm max-[1023px]:left-3 max-[1023px]:top-[72px] max-[1023px]:z-[20]"
+    >
+      <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-sky-200 sm:text-xs">
         {now ? new Intl.DateTimeFormat(undefined, {
           hour: "numeric",
           minute: "2-digit",
