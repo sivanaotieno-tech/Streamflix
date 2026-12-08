@@ -120,26 +120,21 @@ Only publish media that Streamivio owns or has a written licence to distribute i
 
 ## Streamivio Music
 
-The `/music` page combines three playback and discovery paths without Spotify developer API credentials:
+The `/music` page searches YouTube using the official YouTube Data API v3 and plays selected videos in YouTube's official privacy-enhanced embedded player.
 
-1. **Public catalogue search:** the Python service uses SpotAPI to search Spotify's public tracks, albums, artists and playlists. This is unofficial metadata access and may need maintenance if Spotify changes its web-player endpoints.
-2. **Full playback:** selected tracks, albums and playlists open in Spotify's official embedded player. The listener may need to sign in to Spotify, and playback availability is controlled by Spotify.
-3. **Desktop controls:** an optional Windows companion sends standard Previous, Play/Pause and Next media-key commands to the active Windows media session. It does not need Spotify cookies or API credentials and can control Spotify when Spotify is the active media player.
+### Required configuration
 
-### Windows desktop controller
+Set `YOUTUBE_API_KEY` as a **server-side** Vercel environment variable. Enable **YouTube Data API v3** for the Google Cloud project that owns the key, restrict the key to that API, and redeploy. Do not use a `NEXT_PUBLIC_` variable for the key. Without the key, the route returns a clear JSON configuration error rather than an HTML response or a misleading empty search result.
 
-On the Windows PC that is running the browser:
+The search route is `GET /api/music/search?q=...`. It returns embeddable YouTube video IDs, titles, channel names and thumbnails. Playback is handled by `youtube-nocookie.com/embed/{videoId}`; availability, ads, age restrictions, regional restrictions and playback permissions remain controlled by YouTube and each video owner.
 
-```powershell
-cd music-controller
-py -3 music_controller.py
-```
+Streamivio does not download, extract or convert ordinary YouTube videos into MP3 files. Use YouTube's own offline features where available, or provide downloadable audio only when Streamivio owns the recording or has explicit permission and the file is hosted by an authorised source.
 
-Or double-click `music-controller/start-controller.bat`. Keep its terminal window open while using the controls on Streamivio. The companion listens only on `127.0.0.1:8765`; it is not exposed as a public server. If Windows Firewall prompts, do not allow public-network access. Use the controls from the Streamivio production domain or local development origin. The browser and companion must run on the same PC.
+## Manga catalogue and reader integration
 
-The Python API installs `spotapi` from `pymoviedb-service/requirements.txt`. No `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, Spotify session cookie or private account data is required for public catalogue search. The local controller uses only Python's standard library.
+The `/api/manga` route uses **MyAnimeList metadata through Jikan** for manga titles, cover images, synopsis, authors, genres, ratings, publication information, chapters and volumes. Search with `/api/manga?q=...`; browse popularity with `/api/manga`. Jikan is a third-party API and is subject to its rate limits and terms.
 
-SpotAPI is unofficial and its public search is best-effort. Spotify embeds provide the audio; Streamivio does not download, decrypt, proxy or host Spotify audio. Respect Spotify's terms and applicable rights.
+The separate MangaReader project (`stabldev/mangareader-api`) is a FastAPI scraper with featured, trending, search and manga-detail routes under `/api/v1`. It must be deployed as its own Python service before Streamivio can call it. Configure its HTTPS origin in the server-side `MANGAREADER_API_URL` variable. The upstream project's documented manga-detail response currently contains manga metadata, not chapter-page image URLs; do not present a title as fully readable until a lawful, working chapter/page endpoint is implemented and tested. MAL catalogue metadata and covers do not themselves provide reading rights.
 
 ## Games and third-party source projects
 
