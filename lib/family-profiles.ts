@@ -5,6 +5,10 @@ export type FamilyProfileContent = {
   ageRating?: string | null;
   age_rating?: string | null;
   contentRating?: string | null;
+  content_rating?: string | null;
+  certification?: string | null;
+  rated?: string | null;
+  mpaa?: string | null;
 };
 
 export const DEFAULT_PROFILE: FamilyProfile = { id: "adult", name: "Adult", kids: false };
