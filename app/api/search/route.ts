@@ -220,45 +220,38 @@ export async function GET(request:NextRequest){
     }));
   }
 
-  const metadataApiBase=(process.env.STREAMIVIO_API_URL||process.env.NEXT_PUBLIC_STREAMIVIO_API_URL||"https://api.streamx.qzz.io").replace(/\/+$/, "");
+  const metadataApiBase=(process.env.STREAMIVIO_API_URL||process.env.NEXT_PUBLIC_STREAMIVIO_API_URL||"https://streamivio-api.vercel.app").replace(/\/+$/, "");
   if(rawQuery&&!popular&&scope!=="games"&&metadataApiBase&&process.env.STREAMIVIO_METADATA_SEARCH_ENABLED!=="false"){
-    const kinds=scope==="movies"?["movie"]:scope==="tv"?["series"]:scope==="anime"?["anime"]:scope==="kids"?["movie","series","anime"]:scope==="all"?["movie","series","anime"]:[];
+    const kinds=scope==="movies"?["movie"]:scope==="tv"?["series"]:scope==="anime"?["anime"]:scope==="documentaries"?["documentary"]:scope==="kids"?["movie","series","anime"]:scope==="all"?["all"]:[];
     const metadataBatches=await Promise.all(kinds.map(async kind=>{
       try{
-        const endpoint=new URL(kind==="anime"?"/anime/search":"/search",metadataApiBase);
+        const endpoint=new URL("/open/search",metadataApiBase);
         endpoint.searchParams.set("q",rawQuery);
-        if(kind!=="anime"){
-          endpoint.searchParams.set("type",kind==="movie"?"movie":"series");
-          endpoint.searchParams.set("skip",String(offset));
-        }
-        const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(8000)});
-        if(!response.ok)throw new Error("Library metadata request failed with HTTP "+response.status);
+        endpoint.searchParams.set("kind",kind);
+        endpoint.searchParams.set("limit",String(Math.min(50,limit)));
+        const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(16000)});
+        if(!response.ok)throw new Error("Streamivio API metadata request failed with HTTP "+response.status);
         const payload=await response.json();
-        const values=Array.isArray(payload)?payload:Array.isArray(payload.results)?payload.results:Array.isArray(payload.metas)?payload.metas:Array.isArray(payload.data)?payload.data:Array.isArray(payload.items)?payload.items:[];
+        const values=Array.isArray(payload)?payload:Array.isArray(payload.results)?payload.results:[];
         return values.map((entry:SearchRecord)=>{
-          const title=String(entry.title||entry.name||entry.titleText||"").trim();
-          const images=entry.images||{};
-          const poster=entry.poster_url||entry.poster||images.poster?.medium||images.poster?.large||entry.image||null;
-          const rawId=String(entry.imdb_id||entry.imdbId||entry.imdbID||entry.id||"");
-          const rowType=kind==="movie"?"movie":kind==="anime"?"anime":"tv";
-          const imdbId=String(entry.imdb_id||entry.imdbId||entry.imdbID||(/^tt\d+$/i.test(rawId)?rawId:""))||null;
-          const tmdbId=entry.tmdb_id??entry.tmdbId??entry.tmdbID??null;
+          const title=String(entry.title||entry.name||"").trim();
+          const rawId=String(entry.imdb_id||entry.imdbId||entry.id||"");
+          const rowType=kind==="movie"?"movie":kind==="anime"?"anime":kind==="documentary"?"documentary":kind==="series"?"tv":String(entry.type||"movie");
+          const imdbId=String(entry.imdb_id||entry.imdbId||(/^tt\d+$/i.test(rawId)?rawId:""))||null;
+          const poster=entry.poster_url||entry.poster||null;
           return {
             ...entry,id:rawId||title,title,name:title,
-            overview:entry.overview||entry.description||entry.plot||"",
-            description:entry.description||entry.overview||entry.plot||"",
-            poster,poster_url:poster,year:entry.year||entry.releaseYear||"",
-            rating:numberOrUndefined(entry.rating??entry.imdbRating),
-            ageRating:entry.ageRating??entry.age_rating??entry.contentRating??entry.content_rating??entry.certification??entry.rated??entry.mpaa??null,
-            age_rating:entry.age_rating??entry.ageRating??entry.content_rating??entry.contentRating??entry.certification??entry.rated??entry.mpaa??null,
-            contentRating:entry.contentRating??entry.content_rating??entry.ageRating??entry.age_rating??entry.certification??entry.rated??entry.mpaa??null,
+            overview:entry.overview||entry.description||"",
+            description:entry.description||entry.overview||"",
+            poster,poster_url:poster,year:entry.year||"",
+            rating:numberOrUndefined(entry.rating),
             genres:textList(entry.genres),type:rowType,imdb_id:imdbId,imdbId,
-            tmdb_id:tmdbId,tmdbId,source:"Streamivio Library",playback_available:false
+            source:"Streamivio API · Wikidata",playback_available:false
           };
         }).filter((entry:SearchRecord)=>entry.title);
       }catch(error){
-        unavailable.push("Streamivio Library "+kind+" metadata");
-        console.error("Streamivio library metadata lookup failed:",error);
+        unavailable.push("Streamivio API "+kind+" metadata");
+        console.error("Streamivio API metadata lookup failed:",error);
         return [];
       }
     }));
