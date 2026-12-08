@@ -27,7 +27,6 @@ const games: Game[] = [
       { device: "Windows", label: "Windows 64-bit installer", file: ".exe", size: "12 MiB", url: "https://github.com/luanti-org/luanti/releases/download/5.18.1/luanti-5.18.1.exe" },
       { device: "Windows", label: "Windows 64-bit portable", file: ".zip", size: "17 MiB", url: "https://github.com/luanti-org/luanti/releases/download/5.18.1/luanti-5.18.1-win64.zip" },
       { device: "Android", label: "Android ARM64 installer", file: ".apk", size: "17 MiB", url: "https://github.com/luanti-org/luanti/releases/download/5.18.1/luanti-5.18.1-arm64-v8a.apk" },
-      { device: "Linux", label: "Linux x86_64 package", file: "package", size: "Use project packages", url: "https://github.com/luanti-org/luanti/releases/tag/5.18.1" },
       { device: "macOS", label: "macOS Apple Silicon package", file: ".zip", size: "13 MiB", url: "https://github.com/luanti-org/luanti/releases/download/5.18.1/luanti_5.18.1_macos12.3_arm64.zip" }
     ]
   },
