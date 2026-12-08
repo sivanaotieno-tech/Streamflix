@@ -684,8 +684,8 @@ a:focus-visible {
 
 /* Keep the live clock clear of the navigation and the hero controls. */
 @media (min-width: 1024px) {
-  [aria-label="Local time"] { left: 96px !important; top: 86px !important; }
+  [aria-label="Local time"] { left: 112px !important; top: 124px !important; z-index: 60 !important; }
 }
 @media (max-width: 1023px) {
-  [aria-label="Local time"] { left: 12px !important; top: 72px !important; }
+  [aria-label="Local time"] { left: 12px !important; top: 112px !important; z-index: 60 !important; }
 }
