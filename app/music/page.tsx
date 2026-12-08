@@ -12,6 +12,8 @@ type SpotifyResult = {
   image: string;
   spotifyUrl: string;
   embedUrl: string;
+  previewUrl?: string;
+  externalUrl?: string;
 };
 
 const LOCAL_CONTROLLER = "http://127.0.0.1:8765";
@@ -30,7 +32,9 @@ export default function MusicPage() {
     if (query.trim().length < 2) { setError("Enter at least two characters."); return; }
     setLoading(true); setError(""); setSearched(true);
     try {
-      const response = await fetch("/music-scrape?q=" + encodeURIComponent(query.trim()), { cache: "no-store" });
+      const response = await fetch("/api/music/search?q=" + encodeURIComponent(query.trim()), { cache: "no-store" });
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) throw new Error("Music search returned a webpage instead of data. The API route is unavailable; refresh Streamivio and try again.");
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Music search failed.");
       const items = Array.isArray(data.results) ? data.results as SpotifyResult[] : [];
@@ -86,9 +90,9 @@ export default function MusicPage() {
         <p aria-live="polite" className="mt-3 text-xs leading-5 text-zinc-400">{controllerMessage}</p>
       </section>
 
-      {selected?.embedUrl && <section className="mb-8 grid gap-5 rounded-2xl border border-white/10 bg-white/[.035] p-4 md:grid-cols-[180px_1fr]">
+      {selected && (selected.embedUrl || selected.previewUrl) && <section className="mb-8 grid gap-5 rounded-2xl border border-white/10 bg-white/[.035] p-4 md:grid-cols-[180px_1fr]">
         {selected.image && <img src={selected.image} alt={selected.name+" cover"} className="aspect-square w-full rounded-xl object-contain bg-black"/>}
-        <div className="min-w-0"><div className="text-xs font-bold uppercase tracking-widest text-[#1ed760]">Now selected · {selected.type}</div><h2 className="mt-2 text-xl font-bold">{selected.name}</h2><p className="mt-1 text-sm text-zinc-400">{selected.artists.join(", ")}</p><iframe title={"Spotify player for "+selected.name} src={selected.embedUrl} width="100%" height="152" className="mt-4 rounded-xl border-0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"/><a href={selected.spotifyUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#1ed760]">Open in Spotify <ExternalLink className="h-4 w-4"/></a></div>
+        <div className="min-w-0"><div className="text-xs font-bold uppercase tracking-widest text-[#1ed760]">Now selected · {selected.type}</div><h2 className="mt-2 text-xl font-bold">{selected.name}</h2><p className="mt-1 text-sm text-zinc-400">{selected.artists.join(", ")}</p>{selected.embedUrl ? <iframe title={"Spotify player for "+selected.name} src={selected.embedUrl} width="100%" height="152" className="mt-4 rounded-xl border-0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"/> : selected.previewUrl ? <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-4"><p className="mb-2 text-xs text-zinc-400">30-second preview</p><audio controls preload="none" src={selected.previewUrl} className="w-full"/><p className="mt-2 text-xs text-zinc-500">Full track availability depends on the linked music service.</p></div> : null}<a href={selected.externalUrl || selected.spotifyUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#1ed760]">Open track <ExternalLink className="h-4 w-4"/></a></div>
       </section>}
 
       {searched && results.length === 0 && !loading && !error && <p className="rounded-xl border border-white/10 p-6 text-sm text-zinc-400">No results found. Try another search.</p>}
@@ -98,7 +102,7 @@ export default function MusicPage() {
           <div className="truncate text-sm font-bold">{item.name}</div><div className="mt-1 text-xs capitalize text-zinc-500">{item.type} {item.artists.length ? "· "+item.artists.join(", ") : ""}</div>
         </button>)}
       </div>
-      <footer className="mt-12 border-t border-white/10 pt-5 text-xs leading-5 text-zinc-500">Music discovery uses unofficial public Spotify catalogue metadata. Full playback is provided by Spotify's embedded player. Windows controls send standard media-key commands to the active Windows media session. Streamivio does not host, download or extract full Spotify audio.</footer>
+      <footer className="mt-12 border-t border-white/10 pt-5 text-xs leading-5 text-zinc-500">Music discovery uses unofficial public Spotify catalogue metadata. Spotify embeds provide full playback when available; Apple catalogue results provide playable previews and a link to the full track. Windows controls send standard media-key commands to the active Windows media session. Streamivio does not host, download or extract full Spotify audio.</footer>
     </section>
   </main>;
 }
