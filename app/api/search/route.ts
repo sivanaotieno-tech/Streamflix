@@ -13,7 +13,7 @@ const words=(value:unknown)=>fold(value).split(/\s+/).filter(Boolean);
 const FAMILY_RATINGS=new Set(["G","PG","TV-Y","TV-Y7","TV-G","TV-PG"]);
 function normalizedAgeRating(item:SearchRecord){
   const raw=item.ageRating??item.age_rating??item.contentRating??item.content_rating??item.certification??item.rated??item.mpaa??"";
-  return String(raw).trim().toUpperCase().replace(/^RATED\\s+/,"").replace(/^US\\s*:\\s*/,"").replace(/\\s+/g,"").replace(/-(?:D|L|S|V|FV)$/,"");
+  return String(raw).trim().toUpperCase().replace(/^RATED\s+/,"").replace(/^US\s*:\s*/,"").replace(/\s+/g,"").replace(/-(?:D|L|S|V|FV)$/,"");
 }
 function isFamilyRated(item:SearchRecord){
   return FAMILY_RATINGS.has(normalizedAgeRating(item));
