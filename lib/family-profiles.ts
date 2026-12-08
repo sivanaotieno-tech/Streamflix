@@ -25,11 +25,14 @@ export const progressKeyFor = (id: string, profileId?: string) => {
 export const isKidsSafe = (item: FamilyProfileContent | null | undefined) => {
   if (!item) return false;
   if (String(item.type || item.media_type || "").toLowerCase() === "kids") return true;
-  const rating = String(item.ageRating || item.age_rating || item.contentRating || "")
+  const rating = String(item.ageRating || item.age_rating || item.contentRating || item.content_rating || item.certification || item.rated || item.mpaa || "")
     .trim()
     .toUpperCase()
-    .replace(/^RATED\s+/, "");
-  return ["G", "TV-Y", "TV-Y7", "TV-G", "PG", "TV-PG"].includes(rating);
+    .replace(/^RATED\\s+/, "")
+    .replace(/^US\\s*:\\s*/, "")
+    .replace(/\\s+/g, "")
+    .replace(/-(?:D|L|S|V|FV)$/, "");
+  return ["G", "PG", "TV-Y", "TV-Y7", "TV-G", "TV-PG"].includes(rating);
 };
 
 export const hashParentPin = async (pin: string) => {
