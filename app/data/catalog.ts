@@ -10,6 +10,7 @@ export type CatalogTitle = {
   type: "movie" | "tv" | "anime" | "documentary" | "kids" | "reality";
   genres: string[];
   country?: string[];
+  alternate_titles?: string[];
   ageRating?: string;
   source: string;
   poster: string | null;
@@ -54,7 +55,16 @@ const handCuratedCatalog: CatalogTitle[] = [
  ];
 
 
-const catalogKey = (item: CatalogTitle) => `${item.type}::${item.title.trim().toLowerCase()}::${item.year}`;
+// Longer or regional names of a show that is already listed. They stay searchable.
+const TITLE_ALIASES: Record<string, string> = {
+  "demon slayer: kimetsu no yaiba": "demon slayer",
+  "the office (us)": "the office",
+};
+
+const catalogKey = (item: CatalogTitle) => {
+  const title = item.title.trim().toLowerCase();
+  return `${item.type}::${TITLE_ALIASES[title] || title}::${item.year}`;
+};
 
 const POSTER_IMDB_IDS: Record<string, string> = {
   "the matrix":"tt0133093","inception":"tt1375666","interstellar":"tt0816692",
@@ -92,6 +102,9 @@ for (const item of [...handCuratedCatalog, ...expandedCatalog, ...editorialCatal
     genres: previous.genres?.length ? previous.genres : item.genres,
     imdbId: previous.imdbId || item.imdbId,
     poster: previous.poster || item.poster,
+    alternate_titles: item.title === previous.title
+      ? previous.alternate_titles
+      : [...(previous.alternate_titles || []), item.title],
   } : item);
 }
 const curatedCatalog = Array.from(mergedCatalog.values()).map((item) => {

@@ -134,7 +134,6 @@ export default function Home(){
   const[searchSort,setSearchSort]=useState("relevance");
   const[searchTotal,setSearchTotal]=useState(0);
   const[searchOffset,setSearchOffset]=useState(0);
-  const[searchSources,setSearchSources]=useState<string[]>([]);
   const[searchLoading,setSearchLoading]=useState(false);
   const[searchLoadingMore,setSearchLoadingMore]=useState(false);
   const[searchUnavailable,setSearchUnavailable]=useState<string[]>([]);
@@ -621,7 +620,7 @@ export default function Home(){
 
   const runSearch=async(query:string,category:string,country=searchCountry,year=searchYear,ageRating=searchAgeRating,sort=searchSort)=>{
     if(query.trim().length<2){
-      setResults([]);setSearchTotal(0);setSearchSources([]);
+      setResults([]);setSearchTotal(0);
       return;
     }
     searchAbort.current?.abort();
@@ -642,13 +641,13 @@ export default function Home(){
       setResults(found);
       setSearchTotal(Number.isFinite(Number(data.total))?Math.max(0,Number(data.total)):found.length);
       setSearchOffset(found.length);
-      setSearchSources(Array.isArray(data.sources)?data.sources.filter((source:any)=>typeof source==="string"):[]);
+      
       setSearchUnavailable(Array.isArray(data.unavailable)?data.unavailable:[]);
     }catch(error){
       if(error instanceof Error&&error.name==="AbortError")return;
       console.error("Catalog search failed",error);
       setResults([]);
-      setSearchTotal(0);setSearchSources([]);
+      setSearchTotal(0);
       setSearchError("Search is temporarily unavailable. Check your connection or try again shortly.");
     }finally{
       if(searchAbort.current===controller){
@@ -675,7 +674,7 @@ export default function Home(){
       setResults(current=>[...current,...found.filter((item:any)=>!current.some(existing=>String(existing.id)===String(item.id)))]);
       setSearchTotal(Number.isFinite(Number(data.total))?Math.max(0,Number(data.total)):searchTotal);
       setSearchOffset(searchOffset+found.length);
-      setSearchSources(Array.isArray(data.sources)?data.sources.filter((source:any)=>typeof source==="string"):[]);
+      
       setSearchUnavailable(Array.isArray(data.unavailable)?data.unavailable:[]);
     }catch(error){
       setSearchError(error instanceof Error?error.message:"More results could not be loaded.");
@@ -763,7 +762,7 @@ export default function Home(){
     searchAbort.current?.abort();
     if(query.length<2){
       setResults([]);
-      setSearchTotal(0);setSearchSources([]);
+      setSearchTotal(0);
       setSearchUnavailable([]);
       setSearchError("");
       setSearchLoading(false);
@@ -841,9 +840,9 @@ export default function Home(){
       <nav className="site-primary-nav hidden min-w-0 flex-1 items-center justify-between gap-2 2xl:flex" aria-label="Primary navigation">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-3 text-sm font-semibold transition 2xl:px-4 ${browse===label?"bg-sky-600 text-white":"text-zinc-300 hover:bg-white/10"}`}><Icon className="h-4 w-4"/>{label}</button>)}
       </nav>
       <div className="site-topbar-actions ml-auto flex shrink-0 items-center gap-2 sm:gap-3"><a href="/music" aria-label="Streamivio Music" title="Streamivio Music" className="site-music-link inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-300/20 bg-emerald-400/[0.07] px-3 text-xs font-semibold text-emerald-100 transition hover:border-emerald-300/50 hover:bg-emerald-400/[0.14]"><Music2 className="h-4 w-4"/><span>Music</span></a>{!kidsMode&&<a href="/manga" aria-label="Manga library" title="Open Manga library" className="site-manga-link inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-sky-300/20 bg-sky-400/[0.07] px-3 text-xs font-semibold text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-400/[0.14]"><BookOpen className="h-4 w-4"/><span>Manga</span></a>}<form onSubmit={submitSearch} role="search" aria-label="Search Streamivio" className="site-search-form shrink-0 relative flex items-center rounded-xl border border-white/15 bg-white/[0.06]"><Search className="pointer-events-none absolute left-3 h-4 w-4 text-zinc-400"/><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")setQ("");}} placeholder="Search movies, shows, anime..." aria-label="Search titles" autoComplete="off" maxLength={100} className="w-28 rounded-xl border-0 bg-transparent py-2 pl-9 pr-8 text-xs outline-none focus:ring-1 focus:ring-sky-400 sm:w-48 lg:w-64"/>{q&&<button type="button" onClick={()=>setQ("")} aria-label="Clear search" className="absolute right-3 text-zinc-400"><X className="h-3.5 w-3.5"/></button>}</form>
-      <button type="button" onClick={()=>{setProfileError("");setProfileModalOpen(true);}} title="Family profiles" aria-label="Family profiles" disabled={!profilesReady} className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/10 px-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-50"><Users className="h-4 w-4"/><span className="hidden 2xl:inline">{activeProfile.name}</span></button><button type="button" onClick={()=>setFocusMode(v=>!v)} title="Focus mode" className="hidden rounded-full px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 lg:block">{focusMode?"Focus on":"Focus"}</button><a href="/subscribe" className="hidden rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-600 sm:block">Subscribe</a>{authUser?<button onClick={()=>void signOut()} title="Sign out" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-700 text-sm">{authUser.photoURL?<img src={authUser.photoURL} alt="Profile" className="h-full w-full rounded-full object-cover"/>:"S"}</button>:<a href="/sign-in" className="whitespace-nowrap rounded-full bg-purple-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-purple-600">Sign in</a>}</div>
+      <button type="button" onClick={()=>{setProfileError("");setProfileModalOpen(true);}} title="Family profiles" aria-label="Family profiles" disabled={!profilesReady} className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/10 px-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-50"><Users className="h-4 w-4"/><span className="hidden max-w-[8rem] truncate 2xl:inline">{activeProfile.name}</span></button><button type="button" onClick={()=>setFocusMode(v=>!v)} title="Focus mode" className="hidden rounded-full px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 lg:block">{focusMode?"Focus on":"Focus"}</button><a href="/subscribe" className="site-subscribe-link inline-flex shrink-0 items-center rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-600">Subscribe</a>{authUser?<button onClick={()=>void signOut()} title="Sign out" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-700 text-sm">{authUser.photoURL?<img src={authUser.photoURL} alt="Profile" className="h-full w-full rounded-full object-cover"/>:"S"}</button>:<a href="/sign-in" className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-purple-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-purple-600">Sign in</a>}</div>
     </header>
-    <div className="h-[68px]"/>
+    <div className="site-topbar-spacer"/>
     <aside className="figma-side-rail" aria-label="Streamivio shortcuts">
       <button type="button" onClick={()=>{setBrowse("Home");setQ("");}} aria-label="Home" title="Home"><HomeIcon/></button>
       <button type="button" onClick={()=>{setBrowse("Movies");setQ("");}} aria-label="Movies" title="Movies"><Clapperboard/></button>
@@ -855,7 +854,7 @@ export default function Home(){
       <button type="button" onClick={()=>setBrowse("My List")} aria-label="My List" title="My List"><Bookmark/></button>
       {authUser?<button type="button" onClick={()=>void signOut()} aria-label="Sign out" title="Sign out" className="figma-side-avatar">{authUser.photoURL?<img src={authUser.photoURL} alt=""/>:<UserRound/>}</button>:<a href="/sign-in" aria-label="Sign in" title="Sign in"><UserRound/></a>}
     </aside>
-    <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/10 bg-black/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 xl:hidden">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex flex-col items-center gap-1 py-1 text-[10px] ${browse===label?"text-purple-300":"text-zinc-500"}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}{!kidsMode&&<a href="/manga" className="flex flex-col items-center gap-1 py-1 text-[10px] text-zinc-500"><BookOpen className="h-5 w-5"/><span>Manga</span></a>}</nav>
+    <nav className="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/10 bg-black/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 lg:hidden" aria-label="Mobile navigation">{[{label:"Home",icon:HomeIcon},{label:"Movies",icon:Clapperboard},{label:"TV Shows",icon:Tv},{label:"Anime",icon:Compass},{label:"Games",icon:Gamepad2}].map(({label,icon:Icon})=><button key={label} onClick={()=>{setBrowse(label);setQ("");}} className={`flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-[10px] ${browse===label?"text-purple-300":"text-zinc-500"}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}{!kidsMode&&<a href="/manga" className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-[10px] text-zinc-500"><BookOpen className="h-5 w-5"/><span>Manga</span></a>}<button type="button" onClick={()=>{setBrowse("My List");setQ("");}} className={`flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-[10px] ${browse==="My List"?"text-purple-300":"text-zinc-500"}`}><Bookmark className="h-5 w-5"/><span>My List</span></button></nav>
     {!q.trim()&&browse==="Home"&&!focusMode&&topMovies.length>0&&<section className="top-movie-banner mx-auto flex max-w-[1700px] items-center gap-4 overflow-hidden px-4 py-3 md:px-12" aria-label="Featured movies">
       <div className="hidden shrink-0 pr-2 sm:block"><p className="text-[10px] font-bold uppercase tracking-[.24em] text-sky-300">On Streamivio</p><h2 className="mt-1 text-sm font-bold text-white">Top movies</h2></div>
       <div className="scrollbar-hide flex min-w-0 flex-1 gap-2 overflow-x-auto">
@@ -906,7 +905,7 @@ export default function Home(){
       {searchUnavailable.length>0&&<p role="status" className="mb-4 text-sm text-amber-300">Some search sources are unavailable: {searchUnavailable.join(", ")}. Showing results from the sources that responded.</p>}
       {searchError&&<p role="alert" className="mb-4 text-sm text-amber-300">{searchError}</p>}
       {kidsMode&&<p className="mb-3 text-xs text-purple-200">Kids profile: only kids-catalog and age-rated titles are shown. Unrated results are hidden.</p>}
-      {!searchLoading&&displayResults.length>0&&<p className="mb-3 text-xs text-zinc-500">{kidsMode?displayResults.length:searchTotal} result{(kidsMode?displayResults.length:searchTotal)===1?"":"s"} · Searched {searchSources.join(" and ")||"the available catalog"}.</p>}
+      {!searchLoading&&displayResults.length>0&&<p className="mb-3 text-xs text-zinc-500">{kidsMode?displayResults.length:searchTotal} result{(kidsMode?displayResults.length:searchTotal)===1?"":"s"}</p>}
       {q.trim().length<2
         ? <p className="text-sm text-zinc-500">Type at least 2 characters to search.</p>
         : searchLoading&&displayResults.length===0
@@ -1034,7 +1033,7 @@ export default function Home(){
       {titleDetailsLoading&&<p role="status" className="mt-3 text-xs text-zinc-400"><LoaderCircle className="mr-1 inline h-3.5 w-3.5 animate-spin"/>Loading title details and credits…</p>}
       {titleDetailsMessage&&!titleDetailsLoading&&!titleDetailsMetadataAvailable&&<p className="mt-3 text-xs text-zinc-500">{titleDetailsMessage}</p>}
       {titleDetailsError&&<p role="status" className="mt-3 text-xs text-amber-300">{titleDetailsError}</p>}
-      <a className="mt-4 inline-flex rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-purple-300 hover:bg-white/10" target="_blank" rel="noreferrer" href={"https://www.youtube.com/results?search_query="+encodeURIComponent(String(detailTitle?.title||detailTitle?.name||selected.title||selected.name)+" official trailer")}>Watch trailer ↗</a><p className="mt-3 leading-6 text-zinc-300">{detailTitle?.overview||detailTitle?.description||"A synopsis has not been added for this title yet. Check back later for more information."}</p>
+      <a className="mt-4 inline-flex items-center rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-purple-300 hover:bg-white/10" target="_blank" rel="noreferrer" href={"https://www.youtube.com/results?search_query="+encodeURIComponent(String(detailTitle?.title||detailTitle?.name||selected.title||selected.name)+" official trailer")}>Watch trailer ↗</a><p className="mt-3 leading-6 text-zinc-300">{detailTitle?.overview||detailTitle?.description||"A synopsis has not been added for this title yet. Check back later for more information."}</p>
       {detailTitle?.directors&&detailTitle.directors.length>0&&<p className="mt-3 text-sm text-zinc-400"><span className="text-zinc-200">Director:</span> {detailTitle.directors.join(", ")}</p>}
       <div className="title-detail-actions mt-5 flex flex-wrap gap-3">
         <a href={getCanonicalTitleUrl(selected)} className="rounded border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-white/10">Open title page ↗</a>
@@ -1043,7 +1042,7 @@ export default function Home(){
         {!isGameItem(selected)&&<button onClick={()=>void startPlayback()} disabled={playbackLoading} className="flex items-center gap-2 rounded bg-[#e50914] px-5 py-2 font-bold disabled:opacity-60"><Play className="h-4 w-4 fill-current"/>{playbackLoading?"Checking source…":playbackUrl?"Reload player":"Play"}</button>}
         {isGameItem(selected)&&<p className="self-center text-xs text-zinc-400">Game discovery only — Streamivio does not stream playable game builds.</p>}
         <button onClick={()=>setSelected(null)} className="rounded bg-zinc-700 px-5 py-2 font-bold">Close</button>
-      </div></div>
+      </div></div></div>
       {detailCastMembers.length>0&&<div className="title-detail-cast mt-7 border-t border-white/10 pt-6"><div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-lg font-bold text-white">Cast & crew</h3><span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">{detailCastMembers.length} credits</span></div><CastMemberGallery members={detailCastMembers}/></div>}
       {detailError&&<p role="status" className="mt-4 text-sm text-amber-300">{detailError}</p>}
       <p className="mt-4 text-xs text-zinc-500">Playback uses BingeAPI or Vidsrc embeds, with authorised Streamivio MP4/HLS sources used when configured.</p>
@@ -1057,8 +1056,6 @@ export default function Home(){
         <p className="px-3 py-2 text-xs text-zinc-400">Playback controls and available subtitle options are provided by the video player. Availability can vary by title and region.</p>
       </div>}
       {playbackError&&<p role="status" className="mt-4 text-sm text-amber-300">{playbackError}</p>}
-
-      </div>
     </div></div></div>}
     {profileModalOpen&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="family-profiles-title" onClick={()=>{setProfileModalOpen(false);setPendingAdultProfile(null);setParentPinInput("");}}>
       <section className="w-full max-w-md rounded-2xl border border-white/15 bg-[#111019] p-5 shadow-2xl" onClick={event=>event.stopPropagation()}>
