@@ -134,7 +134,6 @@ export default function Home(){
   const[searchSort,setSearchSort]=useState("relevance");
   const[searchTotal,setSearchTotal]=useState(0);
   const[searchOffset,setSearchOffset]=useState(0);
-  const[searchSources,setSearchSources]=useState<string[]>([]);
   const[searchLoading,setSearchLoading]=useState(false);
   const[searchLoadingMore,setSearchLoadingMore]=useState(false);
   const[searchUnavailable,setSearchUnavailable]=useState<string[]>([]);
@@ -621,7 +620,7 @@ export default function Home(){
 
   const runSearch=async(query:string,category:string,country=searchCountry,year=searchYear,ageRating=searchAgeRating,sort=searchSort)=>{
     if(query.trim().length<2){
-      setResults([]);setSearchTotal(0);setSearchSources([]);
+      setResults([]);setSearchTotal(0);
       return;
     }
     searchAbort.current?.abort();
@@ -642,13 +641,13 @@ export default function Home(){
       setResults(found);
       setSearchTotal(Number.isFinite(Number(data.total))?Math.max(0,Number(data.total)):found.length);
       setSearchOffset(found.length);
-      setSearchSources(Array.isArray(data.sources)?data.sources.filter((source:any)=>typeof source==="string"):[]);
+      
       setSearchUnavailable(Array.isArray(data.unavailable)?data.unavailable:[]);
     }catch(error){
       if(error instanceof Error&&error.name==="AbortError")return;
       console.error("Catalog search failed",error);
       setResults([]);
-      setSearchTotal(0);setSearchSources([]);
+      setSearchTotal(0);
       setSearchError("Search is temporarily unavailable. Check your connection or try again shortly.");
     }finally{
       if(searchAbort.current===controller){
@@ -675,7 +674,7 @@ export default function Home(){
       setResults(current=>[...current,...found.filter((item:any)=>!current.some(existing=>String(existing.id)===String(item.id)))]);
       setSearchTotal(Number.isFinite(Number(data.total))?Math.max(0,Number(data.total)):searchTotal);
       setSearchOffset(searchOffset+found.length);
-      setSearchSources(Array.isArray(data.sources)?data.sources.filter((source:any)=>typeof source==="string"):[]);
+      
       setSearchUnavailable(Array.isArray(data.unavailable)?data.unavailable:[]);
     }catch(error){
       setSearchError(error instanceof Error?error.message:"More results could not be loaded.");
@@ -763,7 +762,7 @@ export default function Home(){
     searchAbort.current?.abort();
     if(query.length<2){
       setResults([]);
-      setSearchTotal(0);setSearchSources([]);
+      setSearchTotal(0);
       setSearchUnavailable([]);
       setSearchError("");
       setSearchLoading(false);
@@ -906,7 +905,7 @@ export default function Home(){
       {searchUnavailable.length>0&&<p role="status" className="mb-4 text-sm text-amber-300">Some search sources are unavailable: {searchUnavailable.join(", ")}. Showing results from the sources that responded.</p>}
       {searchError&&<p role="alert" className="mb-4 text-sm text-amber-300">{searchError}</p>}
       {kidsMode&&<p className="mb-3 text-xs text-purple-200">Kids profile: only kids-catalog and age-rated titles are shown. Unrated results are hidden.</p>}
-      {!searchLoading&&displayResults.length>0&&<p className="mb-3 text-xs text-zinc-500">{kidsMode?displayResults.length:searchTotal} result{(kidsMode?displayResults.length:searchTotal)===1?"":"s"} · Searched {searchSources.join(" and ")||"the available catalog"}.</p>}
+      {!searchLoading&&displayResults.length>0&&<p className="mb-3 text-xs text-zinc-500">{kidsMode?displayResults.length:searchTotal} result{(kidsMode?displayResults.length:searchTotal)===1?"":"s"}</p>}
       {q.trim().length<2
         ? <p className="text-sm text-zinc-500">Type at least 2 characters to search.</p>
         : searchLoading&&displayResults.length===0

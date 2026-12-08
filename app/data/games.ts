@@ -25,8 +25,8 @@ export const gamesCatalog: GameRecord[] = [
     publisher: "Streamivio",
     ageRating: "E",
     poster: "/games/metro-vice/poster.svg",
-    listingUrl: "/games/metro-vice/",
-    playableUrl: "/games/metro-vice/"
+    listingUrl: "/games/metro-vice/index.html",
+    playableUrl: "/games/metro-vice/index.html"
   },
   {
     id: "game-2048",
