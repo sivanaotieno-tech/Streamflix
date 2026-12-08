@@ -162,8 +162,8 @@ The `/media` page reports the standalone provider status. Streamivio does not re
 - **Vercel:** hosts the Next.js site and can call the Streamivio API; it does not run FFmpeg or deliver large video files.
 
 Server-side Vercel variables:
-- `STREAMIVIO_API_URL`: deployed Streamivio API HTTPS origin.
-- `STREAMIVIO_METADATA_SEARCH_ENABLED=false`: set true only after the API's StreamX upstream terms approval flag has also been set.
+- `STREAMIVIO_API_URL`: Streamivio API HTTPS origin (defaults to `https://streamivio-api.vercel.app`).
+- `STREAMIVIO_METADATA_SEARCH_ENABLED`: set to `false` to disable the API's `/open/search` catalogue enrichment. It is enabled by default and uses Wikidata structured metadata (CC0); individual Wikimedia Commons artwork licences still need review.
 - `STREAMIVIO_RESOLVER_URL`: optional authorised-media resolver HTTPS origin.
 
 The playback route does not use Hovod. It accepts only manually configured authorised sources. Every direct/resolver entry must carry `distribution_authorized=true`, a valid `rights_status` (`licensed`, `owned`, or `public_domain`) and a non-empty `rights_reference`.
