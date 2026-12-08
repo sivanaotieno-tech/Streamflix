@@ -1034,7 +1034,7 @@ export default function Home(){
       {titleDetailsLoading&&<p role="status" className="mt-3 text-xs text-zinc-400"><LoaderCircle className="mr-1 inline h-3.5 w-3.5 animate-spin"/>Loading title details and credits…</p>}
       {titleDetailsMessage&&!titleDetailsLoading&&!titleDetailsMetadataAvailable&&<p className="mt-3 text-xs text-zinc-500">{titleDetailsMessage}</p>}
       {titleDetailsError&&<p role="status" className="mt-3 text-xs text-amber-300">{titleDetailsError}</p>}
-      <a className="mt-4 inline-flex rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-purple-300 hover:bg-white/10" target="_blank" rel="noreferrer" href={"https://www.youtube.com/results?search_query="+encodeURIComponent(String(detailTitle?.title||detailTitle?.name||selected.title||selected.name)+" official trailer")}>Watch trailer ↗</a><p className="mt-3 leading-6 text-zinc-300">{detailTitle?.overview||detailTitle?.description||"A synopsis has not been added for this title yet. Check back later for more information."}</p>
+      <a className="mt-4 inline-flex items-center rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-purple-300 hover:bg-white/10" target="_blank" rel="noreferrer" href={"https://www.youtube.com/results?search_query="+encodeURIComponent(String(detailTitle?.title||detailTitle?.name||selected.title||selected.name)+" official trailer")}>Watch trailer ↗</a><p className="mt-3 leading-6 text-zinc-300">{detailTitle?.overview||detailTitle?.description||"A synopsis has not been added for this title yet. Check back later for more information."}</p>
       {detailTitle?.directors&&detailTitle.directors.length>0&&<p className="mt-3 text-sm text-zinc-400"><span className="text-zinc-200">Director:</span> {detailTitle.directors.join(", ")}</p>}
       <div className="title-detail-actions mt-5 flex flex-wrap gap-3">
         <a href={getCanonicalTitleUrl(selected)} className="rounded border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-white/10">Open title page ↗</a>
@@ -1043,7 +1043,7 @@ export default function Home(){
         {!isGameItem(selected)&&<button onClick={()=>void startPlayback()} disabled={playbackLoading} className="flex items-center gap-2 rounded bg-[#e50914] px-5 py-2 font-bold disabled:opacity-60"><Play className="h-4 w-4 fill-current"/>{playbackLoading?"Checking source…":playbackUrl?"Reload player":"Play"}</button>}
         {isGameItem(selected)&&<p className="self-center text-xs text-zinc-400">Game discovery only — Streamivio does not stream playable game builds.</p>}
         <button onClick={()=>setSelected(null)} className="rounded bg-zinc-700 px-5 py-2 font-bold">Close</button>
-      </div></div>
+      </div></div></div>
       {detailCastMembers.length>0&&<div className="title-detail-cast mt-7 border-t border-white/10 pt-6"><div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-lg font-bold text-white">Cast & crew</h3><span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">{detailCastMembers.length} credits</span></div><CastMemberGallery members={detailCastMembers}/></div>}
       {detailError&&<p role="status" className="mt-4 text-sm text-amber-300">{detailError}</p>}
       <p className="mt-4 text-xs text-zinc-500">Playback uses BingeAPI or Vidsrc embeds, with authorised Streamivio MP4/HLS sources used when configured.</p>
@@ -1057,8 +1057,6 @@ export default function Home(){
         <p className="px-3 py-2 text-xs text-zinc-400">Playback controls and available subtitle options are provided by the video player. Availability can vary by title and region.</p>
       </div>}
       {playbackError&&<p role="status" className="mt-4 text-sm text-amber-300">{playbackError}</p>}
-
-      </div>
     </div></div></div>}
     {profileModalOpen&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="family-profiles-title" onClick={()=>{setProfileModalOpen(false);setPendingAdultProfile(null);setParentPinInput("");}}>
       <section className="w-full max-w-md rounded-2xl border border-white/15 bg-[#111019] p-5 shadow-2xl" onClick={event=>event.stopPropagation()}>
