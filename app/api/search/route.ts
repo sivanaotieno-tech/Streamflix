@@ -10,13 +10,22 @@ const fold=(value:unknown)=>String(value??"").normalize("NFKD").replace(/[\u0300
 const compact=(value:unknown)=>fold(value).replace(/\s+/g,"");
 const words=(value:unknown)=>fold(value).split(/\s+/).filter(Boolean);
 
-function matchesScope(type:string,scope:Scope){
+const FAMILY_RATINGS=new Set(["G","PG","TV-Y","TV-Y7","TV-G","TV-PG"]);
+function normalizedAgeRating(item:SearchRecord){
+  const raw=item.ageRating??item.age_rating??item.contentRating??item.content_rating??item.certification??item.rated??item.mpaa??"";
+  return String(raw).trim().toUpperCase().replace(/^RATED\\s+/,"").replace(/^US\\s*:\\s*/,"").replace(/\\s+/g,"").replace(/-(?:D|L|S|V|FV)$/,"");
+}
+function isFamilyRated(item:SearchRecord){
+  return FAMILY_RATINGS.has(normalizedAgeRating(item));
+}
+function matchesScope(item:SearchRecord,scope:Scope){
+  const type=String(item.type||item.media_type||"").toLowerCase();
   if(scope==="all")return true;
   if(scope==="movies")return type==="movie";
-  if(scope==="tv")return type==="tv";
+  if(scope==="tv")return ["tv","tvshow","tv show","tvseries","series"].includes(type);
   if(scope==="anime")return type==="anime";
-  if(scope==="documentaries")return type==="documentary";
-  if(scope==="kids")return type==="kids";
+  if(scope==="documentaries")return ["documentary","documentaries"].includes(type);
+  if(scope==="kids")return type==="kids"||isFamilyRated(item);
   if(scope==="games")return type==="game";
   return type==="reality";
 }
@@ -205,7 +214,7 @@ export async function GET(request:NextRequest){
   const sources:string[]=[];
 
   if(scope!=="games"){
-    mediaResults=catalog.filter(item=>matchesScope(item.type,scope)).map(item=>({
+    mediaResults=catalog.filter(item=>matchesScope(item as SearchRecord,scope)).map(item=>({
       ...item,name:item.title,poster_url:(item as any).poster||null,
       contentRating:(item as any).ageRating||null,playback_available:false
     }));
@@ -213,7 +222,7 @@ export async function GET(request:NextRequest){
 
   const metadataApiBase=(process.env.STREAMIVIO_API_URL||process.env.NEXT_PUBLIC_STREAMIVIO_API_URL||"https://api.streamx.qzz.io").replace(/\/+$/, "");
   if(rawQuery&&!popular&&scope!=="games"&&metadataApiBase&&process.env.STREAMIVIO_METADATA_SEARCH_ENABLED!=="false"){
-    const kinds=scope==="movies"?["movie"]:scope==="tv"?["series"]:scope==="anime"?["anime"]:scope==="all"?["movie","series","anime"]:[];
+    const kinds=scope==="movies"?["movie"]:scope==="tv"?["series"]:scope==="anime"?["anime"]:scope==="kids"?["movie","series","anime"]:scope==="all"?["movie","series","anime"]:[];
     const metadataBatches=await Promise.all(kinds.map(async kind=>{
       try{
         const endpoint=new URL(kind==="anime"?"/anime/search":"/search",metadataApiBase);
@@ -240,6 +249,9 @@ export async function GET(request:NextRequest){
             description:entry.description||entry.overview||entry.plot||"",
             poster,poster_url:poster,year:entry.year||entry.releaseYear||"",
             rating:numberOrUndefined(entry.rating??entry.imdbRating),
+            ageRating:entry.ageRating??entry.age_rating??entry.contentRating??entry.content_rating??entry.certification??entry.rated??entry.mpaa??null,
+            age_rating:entry.age_rating??entry.ageRating??entry.content_rating??entry.contentRating??entry.certification??entry.rated??entry.mpaa??null,
+            contentRating:entry.contentRating??entry.content_rating??entry.ageRating??entry.age_rating??entry.certification??entry.rated??entry.mpaa??null,
             genres:textList(entry.genres),type:rowType,imdb_id:imdbId,imdbId,
             tmdb_id:tmdbId,tmdbId,source:"Streamivio Library",playback_available:false
           };
@@ -281,6 +293,7 @@ export async function GET(request:NextRequest){
   }
 
   const filterResult=(item:SearchRecord)=>{
+    if(scope==="kids"&&!isFamilyRated(item)&&String(item.type||item.media_type||"").toLowerCase()!=="kids")return false;
     if(genre&&!textList(item.genres).some(value=>compact(value)===genre))return false;
     if(country&&!countryMatches(item,country))return false;
     if(year&&String(item.year||"")!==year)return false;
