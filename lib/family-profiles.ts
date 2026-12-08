@@ -28,9 +28,9 @@ export const isKidsSafe = (item: FamilyProfileContent | null | undefined) => {
   const rating = String(item.ageRating || item.age_rating || item.contentRating || item.content_rating || item.certification || item.rated || item.mpaa || "")
     .trim()
     .toUpperCase()
-    .replace(/^RATED\\s+/, "")
-    .replace(/^US\\s*:\\s*/, "")
-    .replace(/\\s+/g, "")
+    .replace(/^RATED\s+/, "")
+    .replace(/^US\s*:\s*/, "")
+    .replace(/\s+/g, "")
     .replace(/-(?:D|L|S|V|FV)$/, "");
   return ["G", "PG", "TV-Y", "TV-Y7", "TV-G", "TV-PG"].includes(rating);
 };
