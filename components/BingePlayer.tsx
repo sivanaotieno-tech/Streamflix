@@ -105,7 +105,7 @@ export default function BingePlayer({ title, id, kind, playbackEnabled, season =
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
-            onError={() => setError("The BingeAPI player frame could not be loaded. Please check the connection and try again.")}
+            onError={() => { setError("The BingeAPI player frame could not be loaded. Trying Vidsrc."); onFallback?.(); }}
           />
         )}
       </div>
