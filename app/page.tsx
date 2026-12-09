@@ -75,11 +75,7 @@ const isUpcomingMovie=(item:Item|null,details:any)=>{
   return Number.isInteger(year)&&year>new Date().getFullYear();
 };
 const PRANK_MP4S=[
-  "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-  "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-  "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
-  "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
-  "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4"
+  "https://repo.library.stonybrook.edu/xmlui/bitstream/handle/11401/9656/1/rickroll.mp4?sequence=1&isAllowed=y"
 ];
 const formatSeconds=(value:number)=>{
   const total=Math.max(0,Math.floor(Number.isFinite(value)?value:0));
