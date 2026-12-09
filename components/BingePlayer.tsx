@@ -67,6 +67,8 @@ export default function BingePlayer({ title, id, kind, playbackEnabled, season =
         ? data.info
         : "BingeAPI could not find a playable stream for this title or episode.";
       setError(message);
+      // A provider-reported failure is the reliable signal to try the alternate embed.
+      onFallback?.();
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -92,7 +94,7 @@ export default function BingePlayer({ title, id, kind, playbackEnabled, season =
           <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-zinc-300">
             <strong className="text-white">BingeAPI playback error</strong>
             <span>{error}</span>
-            <button type="button" onClick={() => setError("")} className="mt-2 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold hover:bg-white/10">Dismiss</button>
+            <button type="button" onClick={() => { setError(""); onFallback?.(); }} className="mt-2 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold hover:bg-white/10">Try Vidsrc</button>
           </div>
         ) : (
           <iframe
