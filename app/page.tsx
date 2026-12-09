@@ -65,6 +65,13 @@ type ContinueWatchingEntry={item:Item;seconds:number;duration:number;updatedAt:n
 type SkipRange={start:number;end:number};
 type EpisodeSkipPoints={intro?:SkipRange;credits?:SkipRange};
 const skipPointsKeyFor=(id:string,season:string,episode:string)=>"streamivio:skip-points:"+[id,season||"0",episode||"0"].join(":").toLowerCase();
+const isUpcomingMovie=(item:Item|null,details:any)=>{ 
+  if(!item||isTvItem(item)||isGameItem(item))return false;
+  const raw=details?.releaseDate||details?.release_date||details?.premiereDate||details?.premiere||item.releaseDate||item.release_date;
+  if(raw){const parsed=Date.parse(String(raw));if(Number.isFinite(parsed))return parsed>Date.now();}
+  const year=Number(String(details?.year||item.year||"").slice(0,4));
+  return Number.isInteger(year)&&year>new Date().getFullYear();
+};
 const formatSeconds=(value:number)=>{
   const total=Math.max(0,Math.floor(Number.isFinite(value)?value:0));
   return Math.floor(total/60)+":"+String(total%60).padStart(2,"0");
