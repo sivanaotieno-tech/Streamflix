@@ -6,7 +6,7 @@ Streamivio is a movie, TV, anime, documentary, kids/family and reality-entertain
 
 The Python API uses `pymoviedb-service/data/catalog.json` as its bundled catalog database. The file stores each title's description, year, genres, country, age rating, poster URL and optional authorized playback URL.
 
-To add or update titles, edit that JSON file and commit the change to GitHub. Vercel then redeploys the catalog. The API is read-only at runtime because Vercel serverless functions do not offer durable writable local filesystems.
+To add or update titles, edit that JSON file and commit the change to GitHub. Your chosen Next.js/Python hosting environment must build and deploy the updated repository. The API is read-only at runtime; use persistent storage for data that must survive restarts or redeployments.
 
 ### Title fields
 
@@ -16,11 +16,11 @@ To add or update titles, edit that JSON file and commit the change to GitHub. Ve
 - `video_url`: authorized HTTPS MP4 or HLS (.m3u8) media URL
 - `published`: set false to hide a record from the public API
 
-Posters are referenced by URL; this repository does not currently host poster image files. Full-length videos should be stored with a licensed video hosting/CDN provider. The API stores and returns your configured playback URL, rather than trying to store movie files inside Vercel.
+Posters are referenced by URL; this repository does not currently host poster image files. Full-length videos should be stored with a licensed video hosting/CDN provider. The API stores and returns your configured playback URL.
 
 ## Python API
 
-Public API routes are configured in `vercel.json` and routed to `pymoviedb-service/server.py`.
+The Python API is a separate service in `pymoviedb-service/server.py`; deploy it on a Python-capable host and configure the app's server-side API origin accordingly.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -75,7 +75,7 @@ API endpoints:
 
 ### Required account and email configuration
 
-Set the following as **server-side** environment variables in Vercel Project Settings → Environment Variables. Do not put secrets into client-side variables or commit them to GitHub.
+Set the following as **server-side** environment variables in your chosen hosting provider's project settings. Do not put secrets into client-side variables or commit them to GitHub.
 
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — persistent authentication, rate-limit, and payment records.
 - `STREAMIVIO_AUTH_SECRET` — a random secret of at least 32 characters. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
@@ -120,11 +120,7 @@ Only publish media that Streamivio owns or has a written licence to distribute i
 
 ## Streamivio Music
 
-The `/music` page searches YouTube using the official YouTube Data API v3 and plays selected videos in YouTube's official privacy-enhanced embedded player.
-
-### Required configuration
-
-Set `YOUTUBE_API_KEY` as a **server-side** Vercel environment variable. Enable **YouTube Data API v3** for the Google Cloud project that owns the key, restrict the key to that API, and redeploy. Do not use a `NEXT_PUBLIC_` variable for the key. Without the key, the route returns a clear JSON configuration error rather than an HTML response or a misleading empty search result.
+The `/music` page searches YouTube's public search results without a YouTube Data API key, then plays selected videos in YouTube's official privacy-enhanced embedded player. Search parsing is best-effort because YouTube may change its page structure or temporarily block automated requests; the route returns a JSON error rather than trying to parse an HTML error page as JSON.
 
 The search route is `GET /api/music/search?q=...`. It returns embeddable YouTube video IDs, titles, channel names and thumbnails. Playback is handled by `youtube-nocookie.com/embed/{videoId}`; availability, ads, age restrictions, regional restrictions and playback permissions remain controlled by YouTube and each video owner.
 
@@ -154,7 +150,7 @@ The `/media` page reports the standalone provider status. Streamivio does not re
 - **StreamX metadata:** optional self-hosted metadata adapter for discovery and title details. It is disabled until upstream data terms have been reviewed.
 - **Authorised playback provider:** connect a provider that Streamivio is licensed to use, or configure direct MP4/HLS assets that Streamivio owns or is authorised to distribute.
 - **Storage:** S3-compatible object storage (for example Cloudflare R2) holds originals and HLS renditions.
-- **Vercel:** hosts the Next.js site and can call the Streamivio API; it does not run FFmpeg or deliver large video files.
+- **Hosting:** deploy the Next.js site and Python API on providers that support their respective runtimes; keep large media on a licensed video host/CDN.
 
 Server-side Vercel variables:
 - `STREAMIVIO_API_URL`: Streamivio API HTTPS origin (defaults to `https://streamivio-api.vercel.app`).
