@@ -188,17 +188,29 @@ export default function Home(){
   const lastAutoSkipRef=useRef<string>("");
   const[pendingDirectResume,setPendingDirectResume]=useState(0);
 
-  // If an upcoming movie has no playable provider, let Vidsrc try briefly, then play a random MP4 prank.
+  // Give BingeAPI a chance first, then Vidsrc, then play a random MP4 prank if neither responds.
   useEffect(()=>{
-    if(playbackFormat!=="embed"||!isUpcomingMovie(selected,titleDetails))return;
-    const timer=window.setTimeout(()=>{
-      const randomVideo=PRANK_MP4S[Math.floor(Math.random()*PRANK_MP4S.length)];
-      setPrankFinished(false);
-      setPlaybackUrl(randomVideo);
-      setPlaybackFormat("prank");
-    },25000);
-    return()=>window.clearTimeout(timer);
-  },[playbackFormat,selected,titleDetails,playbackUrl]);
+    if(!isUpcomingMovie(selected,titleDetails))return;
+    if(playbackFormat==="bingeapi"){
+      const timer=window.setTimeout(()=>{
+        if(!bingeApiId.toLowerCase().startsWith("tt"))return;
+        const tv=isTvItem(selected);
+        const episodePath=tv?"/"+Math.max(1,Number(season)||1)+"/"+Math.max(1,Number(episode)||1):"";
+        setPlaybackUrl("https://vidsrc.sh/embed/"+(tv?"tv":"movie")+"/"+encodeURIComponent(bingeApiId)+episodePath);
+        setPlaybackFormat("embed");
+      },20000);
+      return()=>window.clearTimeout(timer);
+    }
+    if(playbackFormat==="embed"){
+      const timer=window.setTimeout(()=>{
+        const randomVideo=PRANK_MP4S[Math.floor(Math.random()*PRANK_MP4S.length)];
+        setPrankFinished(false);
+        setPlaybackUrl(randomVideo);
+        setPlaybackFormat("prank");
+      },25000);
+      return()=>window.clearTimeout(timer);
+    }
+  },[playbackFormat,selected,titleDetails,playbackUrl,bingeApiId,season,episode]);
 
   // Chrome/Edge/Firefox need Media Source Extensions via hls.js for HLS streams.
   // Native HLS remains preferred where the browser supports it (for example Safari).
