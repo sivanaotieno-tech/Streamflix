@@ -149,11 +149,11 @@ The `/media` page reports the standalone provider status. Streamivio does not re
 
 - **StreamX metadata:** optional self-hosted metadata adapter for discovery and title details. It is disabled until upstream data terms have been reviewed.
 - **Authorised playback provider:** connect a provider that Streamivio is licensed to use, or configure direct MP4/HLS assets that Streamivio owns or is authorised to distribute.
-- **Storage:** S3-compatible object storage (for example Cloudflare R2) holds originals and HLS renditions.
+- **Storage:** S3-compatible object storage holds originals and HLS renditions.
 - **Hosting:** deploy the Next.js site and Python API on providers that support their respective runtimes; keep large media on a licensed video host/CDN.
 
-Server-side Vercel variables:
-- `STREAMIVIO_API_URL`: Streamivio API HTTPS origin (defaults to `https://streamivio-api.vercel.app`).
+Server-side environment variables:
+- `STREAMIVIO_API_URL`: HTTPS origin of the separately hosted Streamivio API.
 - `STREAMIVIO_METADATA_SEARCH_ENABLED`: set to `false` to disable the API's `/open/search` catalogue enrichment. It is enabled by default and uses Wikidata structured metadata (CC0); individual Wikimedia Commons artwork licences still need review.
 - `STREAMIVIO_RESOLVER_URL`: optional authorised-media resolver HTTPS origin.
 
