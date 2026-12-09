@@ -1018,7 +1018,7 @@ export default function Home(){
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
         {playbackFormat==="bingeapi"?<div className="h-full w-full overflow-y-auto p-2 sm:p-4"><BingePlayer title={String(selected.title||selected.name||"Now playing")} id={bingeApiId} kind={isTvItem(selected)?"tv":"movie"} playbackEnabled={Boolean(bingeApiId)} kidsAllowed={isKidsSafe(selected)} season={Math.max(1,Number(season)||1)} episode={Math.max(1,Number(episode)||1)} onFallback={()=>{
-          if(!/^tt\\d{5,12}$/i.test(bingeApiId))return;
+          if(!bingeApiId.toLowerCase().startsWith("tt"))return;
           const tv=isTvItem(selected);
           const episodePath=tv?`/${Math.max(1,Number(season)||1)}/${Math.max(1,Number(episode)||1)}`:"";
           setPlaybackUrl(`https://vidsrc.sh/embed/${tv?"tv":"movie"}/${encodeURIComponent(bingeApiId)}${episodePath}`);
