@@ -137,7 +137,7 @@ export async function GET(request: NextRequest) {
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  const vidsrcId = isImdbId(resolvedId) ? resolvedId : /^\\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "";
+  const vidsrcId = isImdbId(resolvedId) ? resolvedId : /^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "";
   if (provider === "vidsrc" && process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && vidsrcId) {
     const tv = isTvType(requestedType);
     const episodePath = tv ? `/${Number(season || 1)}/${Number(episode || 1)}` : "";
