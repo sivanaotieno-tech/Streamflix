@@ -29,6 +29,20 @@ export const gamesCatalog: GameRecord[] = [
     playableUrl: "/games/metro-vice/"
   },
   {
+    id: "starstruck",
+    title: "Starstruck",
+    overview: "Collect glowing stars, build combos, and dodge falling asteroids in this fast arcade survival game. Play with keyboard, mouse, or touch.",
+    year: "2026",
+    genres: ["Arcade", "Space", "Survival"],
+    platforms: ["Web browser", "Windows PC", "Mobile"],
+    developer: "Streamivio",
+    publisher: "Streamivio",
+    ageRating: "E",
+    poster: "/games/metro-vice/poster.svg",
+    listingUrl: "/games/starstruck/",
+    playableUrl: "/games/starstruck/"
+  },
+  {
     id: "game-2048",
     title: "2048",
     overview: "Join matching numbered tiles, combine them, and try to reach 2048. This original browser-native game is open source.",
@@ -38,8 +52,8 @@ export const gamesCatalog: GameRecord[] = [
     developer: "Gabriele Cirulli",
     publisher: "Gabriele Cirulli",
     ageRating: "E",
-    poster: "https://play2048.co/ogImage.jpg",
-    listingUrl: "https://ported2browser.org/games/2048/",
-    playableUrl: "https://play2048.co/"
+    poster: "/games/metro-vice/poster.svg",
+    listingUrl: "/games/2048/",
+    playableUrl: "/games/2048/"
   }
 ];
