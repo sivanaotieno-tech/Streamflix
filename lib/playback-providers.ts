@@ -1,4 +1,4 @@
-export type PlaybackProviderId = "bingeapi" | "varkai" | "vidsrc";
+export type PlaybackProviderId = "bingeapi" | "varkai" | "vidsrc" | "embedo";
 
 export type PlaybackProvider = {
   id: PlaybackProviderId;
@@ -21,6 +21,7 @@ const providerHosts: Record<PlaybackProviderId, string> = {
   bingeapi: "bingeapi.st",
   varkai: "varkai.st",
   vidsrc: "vidsrc.sh",
+  embedo: "embedo.cc",
 };
 
 const isTmdbId = (value: string | undefined): value is string =>
@@ -83,5 +84,11 @@ export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvid
     name: "VidSrc",
     url: `https://vidsrc.sh/embed/${kind === "tv" ? "tv" : "movie"}/${encodedId}${episodePath}`,
   });
+  if (isTmdbId(tmdbId)) {
+    const embedoPath = kind === "tv"
+      ? `/embed/tv/${encodeURIComponent(tmdbId)}/${season}/${episode}?brand=Streamivio`
+      : `/embed/movie/${encodeURIComponent(tmdbId)}?brand=Streamivio`;
+    providers.push({ id: "embedo", name: "Emb​​edo", url: `https://embedo.cc${embedoPath}` });
+  }
   return providers;
 }
