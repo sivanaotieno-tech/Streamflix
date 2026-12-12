@@ -72,7 +72,7 @@ export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvid
     : isTmdbId(tmdbId) ? tmdbId : "";
   if (varkaiId) {
     const path = isAnime
-      ? `/embed/anime/${encodeURIComponent(varkaiId)}/${episode}${audio ? `?audio=${audio}` : ""}`
+      ? `/embed/anime/${encodeURIComponent(varkaiId)}/${episode || 1}?audio=${audio || "sub"}&server=odin`
       : kind === "tv"
         ? `/embed/tv/${encodeURIComponent(varkaiId)}${episodePath}`
         : `/embed/movie/${encodeURIComponent(varkaiId)}`;
