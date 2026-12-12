@@ -137,7 +137,8 @@ export async function GET(request: NextRequest) {
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  if (provider === "vidsrc" && process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && isImdbId(resolvedId)) {
+  const vidsrcId = isImdbId(resolvedId) ? resolvedId : /^\\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "";
+  if (provider === "vidsrc" && process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && vidsrcId) {
     const tv = isTvType(requestedType);
     const episodePath = tv ? `/${Number(season || 1)}/${Number(episode || 1)}` : "";
     return NextResponse.json({
@@ -145,8 +146,8 @@ export async function GET(request: NextRequest) {
       playback_verified: false,
       provider: "vidsrc",
       format: "embed",
-      player_url: `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(resolvedId)}${episodePath}`,
-      content_id: resolvedId,
+      player_url: `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(vidsrcId)}${episodePath}`,
+      content_id: vidsrcId,
       kind: tv ? "tv" : "movie",
       season: tv ? Number(season || 1) : undefined,
       episode: tv ? Number(episode || 1) : undefined,
@@ -190,17 +191,17 @@ export async function GET(request: NextRequest) {
     if (resolved) return NextResponse.json({ available: true, playback_verified: false, ...resolved, content_id: resolvedId, title: (local as any)?.title || title || undefined, source: "streamivio-authorised-resolver", notice: "The configured source still requires an end-to-end playback check." }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  if (process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && isImdbId(resolvedId)) {
+  if (process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && vidsrcId) {
     const tv = isTvType(requestedType);
     const episodePath = tv ? `/${Number(season || 1)}/${Number(episode || 1)}` : "";
-    const playerUrl = `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(resolvedId)}${episodePath}`;
+    const playerUrl = `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(vidsrcId)}${episodePath}`;
     return NextResponse.json({
       available: true,
       playback_verified: false,
       provider: "vidsrc",
       format: "embed",
       player_url: playerUrl,
-      content_id: resolvedId,
+      content_id: vidsrcId,
       kind: tv ? "tv" : "movie",
       season: tv ? Number(season || 1) : undefined,
       episode: tv ? Number(episode || 1) : undefined,
