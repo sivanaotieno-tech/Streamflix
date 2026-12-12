@@ -94,7 +94,7 @@ export default function BingePlayer({ title, id, kind, playbackEnabled, season =
           <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-zinc-300">
             <strong className="text-white">BingeAPI playback error</strong>
             <span>{error}</span>
-            <button type="button" onClick={() => { setError(""); onFallback?.(); }} className="mt-2 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold hover:bg-white/10">Try Vidsrc</button>
+            <button type="button" onClick={() => { setError(""); onFallback?.(); }} className="mt-2 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold hover:bg-white/10">Try Varkai</button>
           </div>
         ) : (
           <iframe
@@ -105,13 +105,13 @@ export default function BingePlayer({ title, id, kind, playbackEnabled, season =
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
-            onError={() => { setError("The BingeAPI player frame could not be loaded. Trying Vidsrc."); onFallback?.(); }}
+            onError={() => { setError("The BingeAPI player frame could not be loaded. Trying Varkai."); onFallback?.(); }}
           />
         )}
       </div>
       <div className="mt-2 flex items-center justify-between gap-3">
         <p className="text-xs text-zinc-500">BingeAPI player • Episode browsing, subtitles, quality and fullscreen are provided inside the player.</p>
-        {onFallback&&<button type="button" onClick={onFallback} className="shrink-0 rounded-md border border-white/15 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10">Blank screen? Try Vidsrc</button>}
+        {onFallback&&<button type="button" onClick={onFallback} className="shrink-0 rounded-md border border-white/15 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10">Blank screen? Try Varkai</button>}
       </div>
     </section>
   );
