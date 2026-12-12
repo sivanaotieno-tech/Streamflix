@@ -105,8 +105,8 @@ export async function GET(request: NextRequest) {
   const audio = cleanParam(params.get("audio") || "sub").toLowerCase() === "dub" ? "dub" : "sub";
   const isAnime = ["anime", "animation"].includes(requestedType);
   const varkaiId = isAnime
-    ? (/^\\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : /^\\d{1,12}$/.test(id) ? id : "")
-    : (/^\\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
+    ? (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : /^\d{1,12}$/.test(id) ? id : "")
+    : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
   if (provider === "varkai" && process.env.STREAMIVIO_VARKAI_ENABLED !== "false" && varkaiId) {
     const tv = isTvType(requestedType);
     const playerUrl = isAnime
