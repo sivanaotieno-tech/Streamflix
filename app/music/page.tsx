@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Search, Music2, ExternalLink, Play, Youtube } from "lucide-react";
+import { ArrowLeft, Search, Music2, ExternalLink, Play, Video } from "lucide-react";
 
 type YouTubeResult = {
   id: string;
@@ -49,7 +49,7 @@ export default function MusicPage() {
   return <main className="min-h-screen bg-[#07090d] px-4 pb-16 text-white sm:px-8">
     <header className="mx-auto flex max-w-7xl items-center justify-between py-6">
       <Link href="/" className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/10"><ArrowLeft className="h-4 w-4"/> Streamivio</Link>
-      <a href="https://www.youtube.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-red-400"><Youtube className="h-5 w-5"/> YouTube <ExternalLink className="h-3.5 w-3.5"/></a>
+      <a href="https://www.youtube.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-red-400"><Video className="h-5 w-5"/> YouTube <ExternalLink className="h-3.5 w-3.5"/></a>
     </header>
     <section className="mx-auto max-w-7xl">
       <div className="mb-8 rounded-3xl border border-red-400/20 bg-gradient-to-br from-[#351212] via-[#1a1012] to-[#090b10] p-7 sm:p-10">
