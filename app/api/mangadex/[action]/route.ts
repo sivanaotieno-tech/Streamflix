@@ -6,18 +6,6 @@ export const dynamic = "force-dynamic";
 const API = "https://api.mangadex.org";
 const UUID = /^[0-9a-f-]{36}$/i;
 
-function unavailable() {
-  return NextResponse.json(
-    {
-      detail:
-        "MangaDex integration is installed but disabled until MangaDex confirms that this use is permitted for Streamivio.",
-      source: "MangaDex",
-      enabled: false,
-    },
-    { status: 503 },
-  );
-}
-
 async function mangaDex(path: string) {
   const response = await fetch(API + path, {
     headers: {
@@ -42,16 +30,14 @@ async function mangaDex(path: string) {
 /**
  * MangaDex adapter.
  *
- * Enable only after MangaDex has confirmed in writing that this integration
- * is permitted for Streamivio: MANGADEX_ENABLED=true.
+ * Live public API requests are enabled. This integration must comply with
+ * MangaDex attribution, scanlation-group removal, and acceptable-use rules.
  *
  * GET ?action=search&title=...
  * GET ?action=chapters&mangaId=<MangaDex UUID>&language=en
  * GET ?action=pages&chapterId=<MangaDex chapter UUID>
  */
 export async function GET(request: Request) {
-  if (process.env.MANGADEX_ENABLED !== "true") return unavailable();
-
   const { searchParams } = new URL(request.url);
   const action = searchParams.get("action");
 
