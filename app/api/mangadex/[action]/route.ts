@@ -67,6 +67,10 @@ export async function GET(request: Request) {
             tag.attributes?.name?.en || Object.values(tag.attributes?.name || {})[0],
           ),
           relationships: entry.relationships || [],
+          coverUrl: (() => {
+            const cover = (entry.relationships || []).find((relationship: any) => relationship.type === "cover_art");
+            return cover?.attributes?.fileName ? "https://uploads.mangadex.org/covers/" + entry.id + "/" + cover.attributes.fileName + ".256.jpg" : null;
+          })(),
         })),
         source: "MangaDex",
         attribution: "MangaDex",
