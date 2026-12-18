@@ -1,8 +1,11 @@
 const VERSION = "streamivio-offline-v1";
 const SHELL = ["/", "/offline", "/manifest.json", "/streamivio-icon.svg"];
+// Local development reuses file names, so cached CSS and JS would stay stale.
+const LOCAL = ["localhost", "127.0.0.1"].includes(self.location.hostname);
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
+    if (LOCAL) return self.skipWaiting();
     const cache = await caches.open(VERSION);
     await Promise.all(SHELL.map(async (url) => {
       try { const response = await fetch(url, { cache: "reload" }); if (response.ok) await cache.put(url, response); } catch {}
@@ -14,14 +17,15 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key.startsWith("streamivio-") && key !== VERSION).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key.startsWith("streamivio-") && (LOCAL || key !== VERSION)).map((key) => caches.delete(key)));
+    if (LOCAL) return self.registration.unregister();
     await self.clients.claim();
   })());
 });
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET") return;
+  if (LOCAL || request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 

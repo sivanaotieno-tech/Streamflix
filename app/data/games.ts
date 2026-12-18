@@ -25,8 +25,8 @@ export const gamesCatalog: GameRecord[] = [
     publisher: "Streamivio",
     ageRating: "E",
     poster: "/games/metro-vice/poster.svg",
-    listingUrl: "/games/metro-vice/",
-    playableUrl: "/games/metro-vice/"
+    listingUrl: "/games/metro-vice/index.html",
+    playableUrl: "/games/metro-vice/index.html"
   },
   {
     id: "starstruck",
@@ -39,8 +39,8 @@ export const gamesCatalog: GameRecord[] = [
     publisher: "Streamivio",
     ageRating: "E",
     poster: "/games/metro-vice/poster.svg",
-    listingUrl: "/games/starstruck/",
-    playableUrl: "/games/starstruck/"
+    listingUrl: "/games/starstruck/index.html",
+    playableUrl: "/games/starstruck/index.html"
   },
   {
     id: "game-2048",
@@ -53,7 +53,7 @@ export const gamesCatalog: GameRecord[] = [
     publisher: "Gabriele Cirulli",
     ageRating: "E",
     poster: "/games/metro-vice/poster.svg",
-    listingUrl: "/games/2048/",
-    playableUrl: "/games/2048/"
+    listingUrl: "/games/2048/index.html",
+    playableUrl: "/games/2048/index.html"
   }
 ];

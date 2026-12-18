@@ -45,15 +45,7 @@ export default function CatalogPage({ heading, scope }: { heading: string; scope
 
   useEffect(() => {
     const controller = new AbortController();
-    const popularQuery = heading === "Movies"
-      ? "popular"
-      : heading === "TV Shows"
-        ? "popular tv"
-        : heading === "Anime"
-          ? "anime"
-          : "popular";
-
-    fetch("/api/search?q=" + encodeURIComponent(popularQuery) + "&scope=" + scope + "&limit=60", {
+    fetch("/api/search?popular=1&scope=" + scope + "&limit=60", {
       signal: controller.signal,
     })
       .then(async (response) => {
@@ -76,7 +68,7 @@ export default function CatalogPage({ heading, scope }: { heading: string; scope
       });
 
     return () => controller.abort();
-  }, [heading, scope]);
+  }, [scope]);
 
   const filtered = items.filter((item) =>
     String(item.title || item.name || "").toLowerCase().includes(query.trim().toLowerCase()),
