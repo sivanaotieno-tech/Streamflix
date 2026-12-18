@@ -4,17 +4,35 @@ import { useEffect } from "react";
 
 export default function OfflineSupport() {
   useEffect(() => {
-    // Offline caching would keep serving old files while developing, so remove it locally.
-    if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
-      navigator.serviceWorker?.getRegistrations().then((all) => all.forEach((registration) => registration.unregister()));
-      window.caches?.keys().then((keys) => keys.filter((key) => key.startsWith("streamivio-")).forEach((key) => window.caches.delete(key)));
+    if (!("serviceWorker" in navigator)) return;
+
+    const isLocalDevelopment =
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1" ||
+      window.location.hostname.endsWith(".localhost");
+
+    if (isLocalDevelopment) {
+      // A cache-first service worker can serve stale Next.js chunks during local development.
+      void (async () => {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((registration) => registration.unregister()));
+
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(
+            keys
+              .filter((key) => key.startsWith("streamivio-"))
+              .map((key) => caches.delete(key)),
+          );
+        }
+      })();
       return;
     }
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch((error) => {
-        console.error("Streamivio offline setup failed:", error);
-      });
-    }
+
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.error("Streamivio offline setup failed:", error);
+    });
   }, []);
+
   return null;
 }

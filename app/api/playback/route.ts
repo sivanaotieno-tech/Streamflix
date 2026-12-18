@@ -102,7 +102,43 @@ export async function GET(request: NextRequest) {
     if (match?.imdbId) resolvedId = match.imdbId.toLowerCase();
   }
   const bingeContentId = isImdbId(resolvedId) ? resolvedId : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
-  if (provider === "vidsrc" && process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && isImdbId(resolvedId)) {
+  const audio = cleanParam(params.get("audio") || "sub").toLowerCase() === "dub" ? "dub" : "sub";
+  const isAnime = ["anime", "animation"].includes(requestedType);
+  const varkaiId = isAnime
+    ? (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : /^\d{1,12}$/.test(id) ? id : "")
+    : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
+  if (provider === "varkai" && process.env.STREAMIVIO_VARKAI_ENABLED !== "false" && varkaiId) {
+    const tv = isTvType(requestedType);
+    const playerUrl = isAnime
+      ? `https://varkai.st/embed/anime/${encodeURIComponent(varkaiId)}/${Number(episode || 1)}?audio=${audio}&server=odin`
+      : tv
+        ? `https://varkai.st/embed/tv/${encodeURIComponent(varkaiId)}/${Number(season || 1)}/${Number(episode || 1)}`
+        : `https://varkai.st/embed/movie/${encodeURIComponent(varkaiId)}`;
+    return NextResponse.json({
+      available: true, playback_verified: false, provider: "varkai", format: "embed",
+      player_url: playerUrl, content_id: varkaiId, kind: isAnime ? "anime" : tv ? "tv" : "movie",
+      season: tv ? Number(season || 1) : undefined, episode: tv || isAnime ? Number(episode || 1) : undefined,
+      audio: isAnime ? audio : undefined, title: (local as any)?.title || title || undefined,
+      source: "varkai", notice: "Varkai player selected; its internal server pool handles upstream server selection."
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (provider === "embedo" && process.env.STREAMIVIO_EMBEDO_ENABLED !== "false" && varkaiId) {
+    const tv = isTvType(requestedType);
+    const playerUrl = tv
+      ? `https://embedo.cc/embed/tv/${encodeURIComponent(varkaiId)}/${Number(season || 1)}/${Number(episode || 1)}?brand=Streamivio`
+      : `https://embedo.cc/embed/movie/${encodeURIComponent(varkaiId)}?brand=Streamivio`;
+    return NextResponse.json({
+      available: true, playback_verified: false, provider: "embedo", format: "embed",
+      player_url: playerUrl, content_id: varkaiId, kind: tv ? "tv" : "movie",
+      season: tv ? Number(season || 1) : undefined, episode: tv ? Number(episode || 1) : undefined,
+      title: (local as any)?.title || title || undefined, source: "embedo",
+      notice: "Emb​​edo fallback player selected; stream availability is confirmed by the embedded player."
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  const vidsrcId = isImdbId(resolvedId) ? resolvedId : /^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "";
+  if (provider === "vidsrc" && process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && vidsrcId) {
     const tv = isTvType(requestedType);
     const episodePath = tv ? `/${Number(season || 1)}/${Number(episode || 1)}` : "";
     return NextResponse.json({
@@ -110,8 +146,8 @@ export async function GET(request: NextRequest) {
       playback_verified: false,
       provider: "vidsrc",
       format: "embed",
-      player_url: `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(resolvedId)}${episodePath}`,
-      content_id: resolvedId,
+      player_url: `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(vidsrcId)}${episodePath}`,
+      content_id: vidsrcId,
       kind: tv ? "tv" : "movie",
       season: tv ? Number(season || 1) : undefined,
       episode: tv ? Number(episode || 1) : undefined,
@@ -155,17 +191,17 @@ export async function GET(request: NextRequest) {
     if (resolved) return NextResponse.json({ available: true, playback_verified: false, ...resolved, content_id: resolvedId, title: (local as any)?.title || title || undefined, source: "streamivio-authorised-resolver", notice: "The configured source still requires an end-to-end playback check." }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  if (process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && isImdbId(resolvedId)) {
+  if (process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && vidsrcId) {
     const tv = isTvType(requestedType);
     const episodePath = tv ? `/${Number(season || 1)}/${Number(episode || 1)}` : "";
-    const playerUrl = `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(resolvedId)}${episodePath}`;
+    const playerUrl = `https://vidsrc.sh/embed/${tv ? "tv" : "movie"}/${encodeURIComponent(vidsrcId)}${episodePath}`;
     return NextResponse.json({
       available: true,
       playback_verified: false,
       provider: "vidsrc",
       format: "embed",
       player_url: playerUrl,
-      content_id: resolvedId,
+      content_id: vidsrcId,
       kind: tv ? "tv" : "movie",
       season: tv ? Number(season || 1) : undefined,
       episode: tv ? Number(episode || 1) : undefined,

@@ -3,55 +3,94 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-let cachedToken = "";
-let tokenExpiresAt = 0;
+type VideoResult = { id: string; title: string; channel: string; image: string; youtubeUrl: string; embedUrl: string };
 
-async function getSpotifyToken() {
-  if (cachedToken && Date.now() < tokenExpiresAt - 60_000) return cachedToken;
-  const clientId = process.env.SPOTIFY_CLIENT_ID;
-  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
-  if (!clientId || !clientSecret) throw new Error("Spotify is not configured yet. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to your Vercel environment variables.");
-  const basic = Buffer.from(clientId + ":" + clientSecret).toString("base64");
-  const response = await fetch("https://accounts.spotify.com/api/token", {
-    method: "POST",
-    headers: { Authorization: "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
-    body: "grant_type=client_credentials",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("Spotify authentication failed. Check the Spotify app credentials and dashboard settings.");
-  const data = await response.json();
-  if (typeof data.access_token !== "string") throw new Error("Spotify did not return an access token.");
-  cachedToken = data.access_token;
-  tokenExpiresAt = Date.now() + Number(data.expires_in || 3600) * 1000;
-  return cachedToken;
+function extractInitialData(html: string): unknown {
+  const markers = ["var ytInitialData = ", "ytInitialData = "];
+  let start = -1;
+  for (const marker of markers) {
+    const index = html.indexOf(marker);
+    if (index >= 0) { start = index + marker.length; break; }
+  }
+  if (start < 0) return null;
+  while (/\s/.test(html[start] || "")) start++;
+  if (html[start] !== "{") return null;
+  let depth = 0, inString = false, escaped = false;
+  for (let i = start; i < html.length; i++) {
+    const char = html[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") depth++;
+    else if (char === "}" && --depth === 0) {
+      try { return JSON.parse(html.slice(start, i + 1)); } catch { return null; }
+    }
+  }
+  return null;
+}
+
+function collectVideos(root: unknown): VideoResult[] {
+  const found: VideoResult[] = [];
+  const seen = new Set<string>();
+  const visit = (value: unknown) => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) { for (const child of value) visit(child); return; }
+    const row = value as Record<string, any>;
+    const video = row.videoRenderer;
+    if (video && typeof video.videoId === "string" && /^[\w-]{11}$/.test(video.videoId) && !seen.has(video.videoId)) {
+      const title = (video.title?.runs || []).map((part: any) => part.text || "").join("").trim();
+      const channel = (video.ownerText?.runs || video.shortBylineText?.runs || []).map((part: any) => part.text || "").join("").trim();
+      const thumbs = video.thumbnail?.thumbnails || [];
+      const image = thumbs.length ? thumbs[thumbs.length - 1].url : "";
+      if (title) {
+        seen.add(video.videoId);
+        found.push({
+          id: video.videoId,
+          title,
+          channel: channel || "YouTube",
+          image,
+          youtubeUrl: "https://www.youtube.com/watch?v=" + video.videoId,
+          embedUrl: "https://www.youtube-nocookie.com/embed/" + video.videoId,
+        });
+      }
+    }
+    for (const child of Object.values(row)) visit(child);
+  };
+  visit(root);
+  return found.slice(0, 24);
 }
 
 export async function GET(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get("q") || "").trim().slice(0, 100);
-  const type = (request.nextUrl.searchParams.get("type") || "track,album,artist,playlist").trim();
-  const allowed = new Set(["track", "album", "artist", "playlist"]);
-  const types = type.split(",").filter((value) => allowed.has(value));
-  if (q.length < 2) return NextResponse.json({ results: [], message: "Enter at least two characters to search Spotify." });
-  if (!types.length) return NextResponse.json({ error: "Choose a valid Spotify category." }, { status: 400 });
+  if (q.length < 2) return NextResponse.json({ results: [], message: "Enter at least two characters." });
   try {
-    const token = await getSpotifyToken();
-    const url = new URL("https://api.spotify.com/v1/search");
-    url.searchParams.set("q", q);
-    url.searchParams.set("type", types.join(","));
-    url.searchParams.set("limit", "8");
-    url.searchParams.set("market", "KE");
-    const response = await fetch(url, { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
-    if (response.status === 401) { cachedToken = ""; tokenExpiresAt = 0; }
-    if (!response.ok) return NextResponse.json({ error: response.status === 429 ? "Spotify is receiving too many requests. Try again shortly." : "Spotify search is temporarily unavailable." }, { status: response.status === 429 ? 429 : 502 });
-    const data = await response.json();
-    const results = [
-      ...(data.tracks?.items || []).map((item: any) => ({ id: item.id, type: "track", name: item.name, artists: item.artists?.map((a: any) => a.name) || [], image: item.album?.images?.[0]?.url || "", spotifyUrl: item.external_urls?.spotify || "", embedUrl: "https://open.spotify.com/embed/track/" + item.id })),
-      ...(data.albums?.items || []).map((item: any) => ({ id: item.id, type: "album", name: item.name, artists: item.artists?.map((a: any) => a.name) || [], image: item.images?.[0]?.url || "", spotifyUrl: item.external_urls?.spotify || "", embedUrl: "https://open.spotify.com/embed/album/" + item.id })),
-      ...(data.artists?.items || []).map((item: any) => ({ id: item.id, type: "artist", name: item.name, artists: [], image: item.images?.[0]?.url || "", spotifyUrl: item.external_urls?.spotify || "", embedUrl: "" })),
-      ...(data.playlists?.items || []).filter(Boolean).map((item: any) => ({ id: item.id, type: "playlist", name: item.name, artists: [item.owner?.display_name || "Spotify playlist"], image: item.images?.[0]?.url || "", spotifyUrl: item.external_urls?.spotify || "", embedUrl: "https://open.spotify.com/embed/playlist/" + item.id })),
-    ];
-    return NextResponse.json({ results }, { headers: { "Cache-Control": "private, max-age=30" } });
+    const url = "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+    const response = await fetch(url, {
+      cache: "no-store",
+      headers: {
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "en-US,en;q=0.9",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error("YouTube search is temporarily unavailable (HTTP " + response.status + ").");
+    const html = await response.text();
+    const initialData = extractInitialData(html);
+    const results = initialData ? collectVideos(initialData) : [];
+    if (!results.length) {
+      return NextResponse.json({ results: [], error: "YouTube did not return public search results just now. Please try again shortly." }, { status: 502 });
+    }
+    return NextResponse.json({ results, source: "YouTube public search" }, {
+      headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" },
+    });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Spotify search failed." }, { status: 503 });
+    return NextResponse.json({
+      error: error instanceof Error ? error.message : "Could not reach YouTube. Please try again.",
+    }, { status: 502 });
   }
 }

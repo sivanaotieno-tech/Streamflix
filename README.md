@@ -6,7 +6,7 @@ Streamivio is a movie, TV, anime, documentary, kids/family and reality-entertain
 
 The Python API uses `pymoviedb-service/data/catalog.json` as its bundled catalog database. The file stores each title's description, year, genres, country, age rating, poster URL and optional authorized playback URL.
 
-To add or update titles, edit that JSON file and commit the change to GitHub. Vercel then redeploys the catalog. The API is read-only at runtime because Vercel serverless functions do not offer durable writable local filesystems.
+To add or update titles, edit that JSON file and commit the change to GitHub. Your chosen Next.js/Python hosting environment must build and deploy the updated repository. The API is read-only at runtime; use persistent storage for data that must survive restarts or redeployments.
 
 ### Title fields
 
@@ -16,11 +16,11 @@ To add or update titles, edit that JSON file and commit the change to GitHub. Ve
 - `video_url`: authorized HTTPS MP4 or HLS (.m3u8) media URL
 - `published`: set false to hide a record from the public API
 
-Posters are referenced by URL; this repository does not currently host poster image files. Full-length videos should be stored with a licensed video hosting/CDN provider. The API stores and returns your configured playback URL, rather than trying to store movie files inside Vercel.
+Posters are referenced by URL; this repository does not currently host poster image files. Full-length videos should be stored with a licensed video hosting/CDN provider. The API stores and returns your configured playback URL.
 
 ## Python API
 
-Public API routes are configured in `vercel.json` and routed to `pymoviedb-service/server.py`.
+The Python API is a separate service in `pymoviedb-service/server.py`; deploy it on a Python-capable host and configure the app's server-side API origin accordingly.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -75,7 +75,7 @@ API endpoints:
 
 ### Required account and email configuration
 
-Set the following as **server-side** environment variables in Vercel Project Settings → Environment Variables. Do not put secrets into client-side variables or commit them to GitHub.
+Set the following as **server-side** environment variables in your chosen hosting provider's project settings. Do not put secrets into client-side variables or commit them to GitHub.
 
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — persistent authentication, rate-limit, and payment records.
 - `STREAMIVIO_AUTH_SECRET` — a random secret of at least 32 characters. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
@@ -120,26 +120,17 @@ Only publish media that Streamivio owns or has a written licence to distribute i
 
 ## Streamivio Music
 
-The `/music` page combines three playback and discovery paths without Spotify developer API credentials:
+The `/music` page searches YouTube's public search results without a YouTube Data API key, then plays selected videos in YouTube's official privacy-enhanced embedded player. Search parsing is best-effort because YouTube may change its page structure or temporarily block automated requests; the route returns a JSON error rather than trying to parse an HTML error page as JSON.
 
-1. **Public catalogue search:** the Python service uses SpotAPI to search Spotify's public tracks, albums, artists and playlists. This is unofficial metadata access and may need maintenance if Spotify changes its web-player endpoints.
-2. **Full playback:** selected tracks, albums and playlists open in Spotify's official embedded player. The listener may need to sign in to Spotify, and playback availability is controlled by Spotify.
-3. **Desktop controls:** an optional Windows companion sends standard Previous, Play/Pause and Next media-key commands to the active Windows media session. It does not need Spotify cookies or API credentials and can control Spotify when Spotify is the active media player.
+The search route is `GET /api/music/search?q=...`. It returns embeddable YouTube video IDs, titles, channel names and thumbnails. Playback is handled by `youtube-nocookie.com/embed/{videoId}`; availability, ads, age restrictions, regional restrictions and playback permissions remain controlled by YouTube and each video owner.
 
-### Windows desktop controller
+Streamivio does not download, extract or convert ordinary YouTube videos into MP3 files. Use YouTube's own offline features where available, or provide downloadable audio only when Streamivio owns the recording or has explicit permission and the file is hosted by an authorised source.
 
-On the Windows PC that is running the browser:
+## Manga catalogue and reader integration
 
-```powershell
-cd music-controller
-py -3 music_controller.py
-```
+The `/api/manga` route uses **MyAnimeList metadata through Jikan** for manga titles, cover images, synopsis, authors, genres, ratings, publication information, chapters and volumes. Search with `/api/manga?q=...`; browse popularity with `/api/manga`. Jikan is a third-party API and is subject to its rate limits and terms.
 
-Or double-click `music-controller/start-controller.bat`. Keep its terminal window open while using the controls on Streamivio. The companion listens only on `127.0.0.1:8765`; it is not exposed as a public server. If Windows Firewall prompts, do not allow public-network access. Use the controls from the Streamivio production domain or local development origin. The browser and companion must run on the same PC.
-
-The Python API installs `spotapi` from `pymoviedb-service/requirements.txt`. No `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, Spotify session cookie or private account data is required for public catalogue search. The local controller uses only Python's standard library.
-
-SpotAPI is unofficial and its public search is best-effort. Spotify embeds provide the audio; Streamivio does not download, decrypt, proxy or host Spotify audio. Respect Spotify's terms and applicable rights.
+The separate MangaReader project (`stabldev/mangareader-api`) is a FastAPI scraper with featured, trending, search and manga-detail routes under `/api/v1`. It must be deployed as its own Python service before Streamivio can call it. Configure its HTTPS origin in the server-side `MANGAREADER_API_URL` variable. The upstream project's documented manga-detail response currently contains manga metadata, not chapter-page image URLs; do not present a title as fully readable until a lawful, working chapter/page endpoint is implemented and tested. MAL catalogue metadata and covers do not themselves provide reading rights.
 
 ## Games and third-party source projects
 
@@ -158,12 +149,12 @@ The `/media` page reports the standalone provider status. Streamivio does not re
 
 - **StreamX metadata:** optional self-hosted metadata adapter for discovery and title details. It is disabled until upstream data terms have been reviewed.
 - **Authorised playback provider:** connect a provider that Streamivio is licensed to use, or configure direct MP4/HLS assets that Streamivio owns or is authorised to distribute.
-- **Storage:** S3-compatible object storage (for example Cloudflare R2) holds originals and HLS renditions.
-- **Vercel:** hosts the Next.js site and can call the Streamivio API; it does not run FFmpeg or deliver large video files.
+- **Storage:** S3-compatible object storage holds originals and HLS renditions.
+- **Hosting:** deploy the Next.js site and Python API on providers that support their respective runtimes; keep large media on a licensed video host/CDN.
 
-Server-side Vercel variables:
-- `STREAMIVIO_API_URL`: deployed Streamivio API HTTPS origin.
-- `STREAMIVIO_METADATA_SEARCH_ENABLED=false`: set true only after the API's StreamX upstream terms approval flag has also been set.
+Server-side environment variables:
+- `STREAMIVIO_API_URL`: HTTPS origin of the separately hosted Streamivio API.
+- `STREAMIVIO_METADATA_SEARCH_ENABLED`: set to `false` to disable the API's `/open/search` catalogue enrichment. It is enabled by default and uses Wikidata structured metadata (CC0); individual Wikimedia Commons artwork licences still need review.
 - `STREAMIVIO_RESOLVER_URL`: optional authorised-media resolver HTTPS origin.
 
 The playback route does not use Hovod. It accepts only manually configured authorised sources. Every direct/resolver entry must carry `distribution_authorized=true`, a valid `rights_status` (`licensed`, `owned`, or `public_domain`) and a non-empty `rights_reference`.

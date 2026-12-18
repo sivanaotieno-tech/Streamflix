@@ -103,6 +103,7 @@ function projectDetails(base: AnyRecord, metadata?: AnyRecord | null) {
   const rating = firstNumber(ratingSource, ["rating", "imdb_rating", "imDbRating", "imdbRating", "userRating", "ratingValue"]) ?? base.rating;
   const rawYear = firstText(source, ["year", "Year", "release_year", "datePublished", "date_published", "releaseDate", "release_date"]);
   const year = rawYear.match(/\d{4}/)?.[0] || base.year || "";
+  const releaseDate = firstText(source, ["releaseDate", "release_date", "datePublished", "premiereDate", "premiere", "releaseDateTime"]) || base.releaseDate || base.release_date || null;
   const contentRating = firstText(source, ["contentRating", "age_rating", "rated", "Rated", "certificate"]) || base.contentRating || base.ageRating || null;
   const runtime = firstText(source, ["runtime", "runtimeStr", "duration", "length"]) || base.runtime || null;
   const tmdbId = firstText(source, ["tmdb_id", "tmdbId", "tmdbID"]) ||
@@ -117,6 +118,8 @@ function projectDetails(base: AnyRecord, metadata?: AnyRecord | null) {
     overview,
     description: overview,
     year,
+    releaseDate,
+    release_date: releaseDate,
     rating,
     type: base.type || source.type || source.contentType || "movie",
     genres,

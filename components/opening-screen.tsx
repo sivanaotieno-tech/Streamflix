@@ -7,6 +7,17 @@ import { StreamivioLogo } from "@/components/streamivio-logo";
 export function OpeningScreen({ onEnter }: { onEnter: () => void }) {
   const [entered, setEntered] = useState(false);
 
+  const handleEnter = () => {
+    if (entered) return;
+    setEntered(true);
+    try {
+      onEnter();
+    } catch (error) {
+      setEntered(false);
+      console.error("Streamivio entry failed:", error);
+    }
+  };
+
   if (entered) return null;
 
   return (
@@ -24,13 +35,10 @@ export function OpeningScreen({ onEnter }: { onEnter: () => void }) {
         </p>
         <button
           type="button"
-          onClick={() => {
-            setEntered(true);
-            onEnter();
-          }}
+          onClick={handleEnter}
           disabled={entered}
-          aria-busy={entered}
-          className="opening-enter group mt-10 inline-flex min-h-14 items-center justify-center gap-3 rounded-full px-8 py-4 text-sm font-black tracking-wide text-[#04111d] shadow-[0_12px_40px_rgba(53,168,245,.24)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_50px_rgba(53,168,245,.34)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 disabled:cursor-wait"
+          aria-label="Enter Streamivio"
+          className="opening-enter group mt-10 inline-flex min-h-14 items-center justify-center gap-3 rounded-full px-8 py-4 text-sm font-black tracking-wide text-[#04111d] shadow-[0_12px_40px_rgba(53,168,245,.24)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_50px_rgba(53,168,245,.34)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4"
           style={{ backgroundColor: "#35a8f5" }}
         >
           Enter Streamivio
