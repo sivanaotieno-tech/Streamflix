@@ -28,12 +28,12 @@ export default function GamesPage() {
       </header>
 
       <section className="mb-10 overflow-hidden rounded-3xl border border-violet-300/15 bg-[radial-gradient(ellipse_at_80%_20%,#49306e_0%,transparent_42%),linear-gradient(120deg,#171326,#0d1020_65%,#090b17)] p-6 md:p-9">
-        <p className="text-xs font-bold uppercase tracking-[.22em] text-violet-200">Browser arcade partner catalogue</p>
+        <p className="text-xs font-bold uppercase tracking-[.22em] text-violet-200">External browser game library</p>
         <div className="mt-3 grid gap-5 md:grid-cols-[1fr_auto] md:items-end">
           <div>
             <h2 className="max-w-2xl text-3xl font-bold tracking-tight md:text-4xl">More games. Less setup.</h2>
             <p className="mt-3 max-w-xl text-sm leading-6 text-white/70">
-              Open Stellite’s game library inside Streamivio. Browse its webports and browser games, then launch a title from the embedded experience.
+              Browse Stellite’s webports and browser games from Streamivio. When its site permits embedding, you can keep the experience in this window.
             </p>
           </div>
           <button
