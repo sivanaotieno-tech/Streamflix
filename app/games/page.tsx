@@ -139,7 +139,7 @@ export default function GamesPage() {
           </header>
           <div className="relative min-h-0 flex-1 bg-black">
             <iframe
-              title="Stellite Games library"
+              title={activeLibrary === "playtab" ? "PlayTab Big Picture library" : "Stellite Games library"}
               src={libraryUrl}
               className="h-full w-full border-0 bg-black"
               allow="autoplay; fullscreen; gamepad"
