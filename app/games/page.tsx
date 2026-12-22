@@ -1,10 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { gamesCatalog } from "../data/games";
 
 export default function GamesPage() {
   const [stelliteOpen, setStelliteOpen] = useState(false);
+
+  useEffect(() => {
+    if (!stelliteOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setStelliteOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [stelliteOpen]);
 
   return (
     <main className="min-h-screen bg-[#080a16] px-5 py-8 text-white md:px-10">
@@ -33,7 +42,7 @@ export default function GamesPage() {
           <div>
             <h2 className="max-w-2xl text-3xl font-bold tracking-tight md:text-4xl">More games. Less setup.</h2>
             <p className="mt-3 max-w-xl text-sm leading-6 text-white/70">
-              Browse Stellite’s webports and browser games from Streamivio. When its site permits embedding, you can keep the experience in this window.
+              Browse Stellite’s game library from Streamivio. If Stellite allows embedding, it opens in this window; otherwise, use the in-app desktop window or open it separately.
             </p>
           </div>
           <button
