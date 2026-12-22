@@ -74,9 +74,6 @@ const isUpcomingMovie=(item:Item|null,details:any)=>{
   const year=Number(String(details?.year||item.year||"").slice(0,4));
   return Number.isInteger(year)&&year>new Date().getFullYear();
 };
-const PRANK_MP4S=[
-  "https://repo.library.stonybrook.edu/xmlui/bitstream/handle/11401/9656/1/rickroll.mp4?sequence=1&isAllowed=y"
-];
 const formatSeconds=(value:number)=>{
   const total=Math.max(0,Math.floor(Number.isFinite(value)?value:0));
   return Math.floor(total/60)+":"+String(total%60).padStart(2,"0");
@@ -170,7 +167,6 @@ export default function Home(){
   const[bingeApiId,setBingeApiId]=useState("");
   const[playbackLoading,setPlaybackLoading]=useState(false);
   const[playbackError,setPlaybackError]=useState("");
-  const[prankFinished,setPrankFinished]=useState(false);
   const[season,setSeason]=useState("");
   const[episode,setEpisode]=useState("");
   const[startAt,setStartAt]=useState("");
@@ -183,29 +179,20 @@ export default function Home(){
   const lastAutoSkipRef=useRef<string>("");
   const[pendingDirectResume,setPendingDirectResume]=useState(0);
 
-  // Give BingeAPI a chance first, then Vidsrc, then play a random MP4 prank if neither responds.
+  // Give BingeAPI a bounded first attempt, then switch to the alternate embed.
+  // Never substitute unrelated media when a provider fails.
   useEffect(()=>{
-    if(!isUpcomingMovie(selected,titleDetails))return;
-    if(playbackFormat==="bingeapi"){
-      const timer=window.setTimeout(()=>{
-        if(!bingeApiId.toLowerCase().startsWith("tt"))return;
-        const tv=isTvItem(selected);
-        const episodePath=tv?"/"+Math.max(1,Number(season)||1)+"/"+Math.max(1,Number(episode)||1):"";
-        setPlaybackUrl("https://vidsrc.sh/embed/"+(tv?"tv":"movie")+"/"+encodeURIComponent(bingeApiId)+episodePath);
-        setPlaybackFormat("embed");
-      },20000);
-      return()=>window.clearTimeout(timer);
-    }
-    if(playbackFormat==="embed"){
-      const timer=window.setTimeout(()=>{
-        const randomVideo=PRANK_MP4S[Math.floor(Math.random()*PRANK_MP4S.length)];
-        setPrankFinished(false);
-        setPlaybackUrl(randomVideo);
-        setPlaybackFormat("prank");
-      },25000);
-      return()=>window.clearTimeout(timer);
-    }
-  },[playbackFormat,selected,titleDetails,playbackUrl,bingeApiId,season,episode]);
+    if(!isUpcomingMovie(selected,titleDetails)||playbackFormat!=="bingeapi")return;
+    const timer=window.setTimeout(()=>{
+      if(!bingeApiId.toLowerCase().startsWith("tt"))return;
+      const tv=isTvItem(selected);
+      const episodePath=tv?"/"+Math.max(1,Number(season)||1)+"/"+Math.max(1,Number(episode)||1):"";
+      setPlaybackUrl("https://vidsrc.sh/embed/"+(tv?"tv":"movie")+"/"+encodeURIComponent(bingeApiId)+episodePath);
+      setPlaybackFormat("embed");
+      setPlaybackError("The first player did not respond. Streamivio switched to its alternate player.");
+    },20000);
+    return()=>window.clearTimeout(timer);
+  },[playbackFormat,selected,titleDetails,bingeApiId,season,episode]);
 
   // Chrome/Edge/Firefox need Media Source Extensions via hls.js for HLS streams.
   // Native HLS remains preferred where the browser supports it (for example Safari).
@@ -526,7 +513,7 @@ export default function Home(){
       setProfileError("This title is not available in the kids profile.");
       return;
     }
-    setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");setPlaybackError("");setPrankFinished(false);setDetailError("");
+    setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");setPlaybackError("");setDetailError("");
     setPlayerContentId("");setResumeSeconds(0);setPendingDirectResume(0);setStartAt("");
   };
 
@@ -1050,7 +1037,7 @@ export default function Home(){
           const episodePath=tv?`/${Math.max(1,Number(season)||1)}/${Math.max(1,Number(episode)||1)}`:"";
           setPlaybackUrl(`https://vidsrc.sh/embed/${tv?"tv":"movie"}/${encodeURIComponent(bingeApiId)}${episodePath}`);
           setPlaybackFormat("embed");
-        }}/></div>: playbackFormat==="embed"?<iframe title={String(selected.title||selected.name||"Video player")} src={playbackUrl} className="h-full w-full border-0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:playbackFormat==="prank"?<div className="relative flex h-full w-full items-center justify-center bg-black"><video key={playbackUrl} src={playbackUrl} autoPlay playsInline className="h-full w-full object-contain" onEnded={()=>setPrankFinished(true)} onError={()=>setPrankFinished(true)}/>{prankFinished&&<div className="absolute inset-0 flex items-center justify-center bg-black"><p className="text-center text-4xl font-black tracking-tight text-white sm:text-6xl">You fool.</p></div>}</div>:(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div> :<p className="p-6 text-sm text-amber-200">Unsupported playback format. Configure an authorised MP4 or HLS source.</p>}
+        }}/></div>: playbackFormat==="embed"?<iframe title={String(selected.title||selected.name||"Video player")} src={playbackUrl} className="h-full w-full border-0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div> :<p className="p-6 text-sm text-amber-200">Unsupported playback format. Configure an authorised MP4 or HLS source.</p>}
       </div>
       {isOnePieceTitle?<div className="shrink-0 border-t border-white/10 bg-[#111] px-3 py-3 sm:px-5"><div className="mb-2 flex flex-wrap items-center justify-center gap-2"><span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">One Piece episode skip markers</span><button type="button" onClick={()=>setEpisodeSkipPoint("intro","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro start</button><button type="button" onClick={()=>setEpisodeSkipPoint("intro","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro end</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits start</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits end</button></div><p className="text-center text-[10px] text-zinc-500">Set markers while the One Piece episode is playing. Saved per episode on this device.</p></div>:<div className="shrink-0 border-t border-white/10 bg-[#111] px-4 py-2 text-center text-[11px] text-zinc-500">Playback controls are available for this title.</div>}
     </div>}
