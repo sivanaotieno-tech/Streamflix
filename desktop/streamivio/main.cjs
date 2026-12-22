@@ -86,7 +86,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
-  if (serverProcess && serverProcess.pid !== undefined) serverProcess.kill();
+  if (serverProcess) serverProcess.kill();
 });
 
 app.on('window-all-closed', () => {
