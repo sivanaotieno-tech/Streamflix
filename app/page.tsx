@@ -586,7 +586,14 @@ export default function Home(){
       return;
     }
     if(isGameItem(target)){
-      setPlaybackError("Games are listed for discovery, not streamed in Streamivio. Use the official game page above for platform and purchase information.");
+      const gameUrl=String(target.url||"");
+      // Bundled Streamivio games are first-party same-origin pages; launch them directly
+      // instead of sending them through the movie/TV playback resolver.
+      if(gameUrl.startsWith("/games/")&&!gameUrl.startsWith("//")){
+        window.location.assign(gameUrl);
+      }else{
+        window.location.assign("/games");
+      }
       return;
     }
     setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");
