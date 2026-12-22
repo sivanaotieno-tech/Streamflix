@@ -38,7 +38,7 @@ export const gamesCatalog: GameRecord[] = [
     developer: "Streamivio",
     publisher: "Streamivio",
     ageRating: "E",
-    poster: "/games/metro-vice/poster.svg",
+    poster: "/games/starstruck/poster.svg",
     listingUrl: "/games/starstruck/index.html",
     playableUrl: "/games/starstruck/index.html"
   },
@@ -52,7 +52,7 @@ export const gamesCatalog: GameRecord[] = [
     developer: "Gabriele Cirulli",
     publisher: "Gabriele Cirulli",
     ageRating: "E",
-    poster: "/games/metro-vice/poster.svg",
+    poster: "/games/2048/poster.svg",
     listingUrl: "/games/2048/index.html",
     playableUrl: "/games/2048/index.html"
   }
