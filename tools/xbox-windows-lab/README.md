@@ -1,45 +1,42 @@
 # Streamivio Xbox-to-Windows Compatibility Lab
 
-This is a research scaffold for studying **lawful, user-owned x86-64 test programs** and designing host-side compatibility components. It is not a GTA VI port, does not load Xbox packages, and does not bypass DRM, signing, encryption, or platform security.
+Research scaffold for studying lawful, user-authored x86-64 snippets and host-side compatibility architecture. This is not a GTA VI port, does not load Xbox packages, and does not bypass DRM, signing, encryption, or platform security.
 
-## Scope
+## Current implementation
 
-- Define a clean pipeline: input inspection -> instruction decoding -> intermediate representation (IR) -> host code-generation backend.
-- Keep platform services behind interfaces so a future, authorized implementation can provide file, threading, memory, and graphics services.
-- Keep graphics translation separate from CPU translation. A Direct3D 12 backend is an interface boundary, not a completed shader translator.
-- Refuse unsupported inputs rather than guessing at executable formats.
-
-## Current status
-
-The first milestone is architecture and build scaffolding. No Xbox executable loader, Xbox system-call implementation, shader translator, or native code emitter is included. Those require substantial engineering and must be developed against legally usable test material and documented interfaces.
+- C++23 / CMake project.
+- Typed program, basic-block, and instruction structures.
+- Fail-closed educational decoder for a tiny, explicitly enumerated subset: NOP, RET, INT3, MOV r64/imm64, and short JMP.
+- Self-tests for supported instructions and unsupported-opcode rejection.
+- CI workflow configured for Windows and Linux builds.
 
 ## Build
 
-Requires CMake 3.24+ and a C++20 compiler.
+Requires CMake 3.24+ and a C++23 compiler.
 
 ```powershell
 cmake -S tools/xbox-windows-lab -B build/xbox-windows-lab
 cmake --build build/xbox-windows-lab --config Release
+.\build\xbox-windows-lab\Release\streamivio-xbox-lab.exe --self-test
 ```
 
-Run the self-check:
+On single-configuration generators, the executable may be directly under the build directory.
 
-```powershell
-.uild\xbox-windows-lab\Release\streamivio-xbox-lab.exe --self-test
-```
+## Not implemented
 
-On single-configuration generators, the executable may be under the build directory directly.
+This is not a production emulator or static recompiler. It has no general x86-64 decoder, control-flow recovery, IR optimizer, native code emitter, executable loader, Xbox system-call layer, console filesystem implementation, shader translator, DirectX 12 renderer, audio/input runtime, or game compatibility. The tiny decoder intentionally rejects nearly all instructions.
 
-## Milestones
+## Roadmap
 
-1. [x] Establish component boundaries and buildable core.
-2. [ ] Add a decoder for a documented, legally usable x86-64 test format.
-3. [ ] Define a typed IR and validation passes.
-4. [ ] Add a host code-generation backend for test programs.
-5. [ ] Implement a Windows host-services layer.
-6. [ ] Research documented graphics/shader translation paths.
-7. [ ] Add conformance tests and performance measurements.
+1. [x] Component boundaries and build scaffolding.
+2. [x] Bounded x86-64 educational decoder and fail-closed tests.
+3. [ ] Adopt a mature, appropriately licensed decoder for broader analysis of permitted test programs.
+4. [ ] Typed IR validation, control-flow graph, and data-flow analysis.
+5. [ ] Host code-generation backend for small test programs.
+6. [ ] Windows host-services abstraction and conformance suite.
+7. [ ] Documented graphics/shader interoperability research.
+8. [ ] Performance and compatibility testing on lawful test applications.
 
-## Safety and compatibility
+## Technical note
 
-A console's x86-64 instruction set does not make its software automatically Windows-compatible. Console APIs, executable/container formats, memory assumptions, graphics services, shader formats, and security mechanisms are separate concerns. This project intentionally does not implement access-control circumvention or proprietary game-package extraction.
+Xbox Series X|S sharing an x86-64 instruction-set family with desktop CPUs does not make console software directly Windows-compatible. Executable/container formats, system services, memory and scheduling assumptions, graphics APIs, shaders, storage, and security are separate engineering problems. No proprietary game assets or leaked packages are required or accepted by this lab.
