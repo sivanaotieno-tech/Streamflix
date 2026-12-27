@@ -5,7 +5,7 @@ add_executable(streamivio-xbox-lab
     src/main.cpp
 )
 
-target_compile_features(streamivio-xbox-lab PRIVATE cxx_std_20)
+target_compile_features(streamivio-xbox-lab PRIVATE cxx_std_23)
 target_include_directories(streamivio-xbox-lab PRIVATE include)
 
 if(MSVC)
