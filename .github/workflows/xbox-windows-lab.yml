@@ -1,0 +1,30 @@
+name: Xbox Windows Lab
+on:
+  push:
+    paths:
+      - "tools/xbox-windows-lab/**"
+      - ".github/workflows/xbox-windows-lab.yml"
+  pull_request:
+    paths:
+      - "tools/xbox-windows-lab/**"
+      - ".github/workflows/xbox-windows-lab.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S tools/xbox-windows-lab -B build/xbox-windows-lab
+      - name: Build
+        run: cmake --build build/xbox-windows-lab --config Release
+      - name: Self-test (Windows)
+        if: runner.os == 'Windows'
+        run: .\build\xbox-windows-lab\Release\streamivio-xbox-lab.exe --self-test
+      - name: Self-test (Linux)
+        if: runner.os == 'Linux'
+        run: ./build/xbox-windows-lab/streamivio-xbox-lab --self-test
