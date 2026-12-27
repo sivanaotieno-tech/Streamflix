@@ -27,6 +27,19 @@ export default function GamesPage() {
         </button>
       </header>
 
+      <a
+        href="/games/gta6"
+        className="group relative mb-10 block overflow-hidden rounded-3xl border border-[#e8a06b]/30 bg-[radial-gradient(ellipse_at_78%_28%,#9b4d344d,transparent_38%),linear-gradient(115deg,#171216,#0b0c12_70%)] p-7 shadow-[0_18px_60px_#0008] transition hover:border-[#e8a06b]/65 md:p-10"
+      >
+        <div className="relative z-10 max-w-2xl">
+          <p className="text-[10px] font-bold uppercase tracking-[.32em] text-[#e8a06b]">Featured game portal</p>
+          <h2 className="mt-3 text-4xl font-black uppercase tracking-[-.06em] md:text-6xl">Grand Theft Auto VI</h2>
+          <p className="mt-3 max-w-lg text-sm leading-6 text-white/65">Enter the cinematic Streamivio game portal. Browser gameplay becomes available when a compatible build is connected.</p>
+          <span className="mt-6 inline-flex min-h-11 items-center gap-3 bg-[#e8a06b] px-5 text-xs font-black uppercase tracking-[.16em] text-[#17100d] transition group-hover:bg-[#ffc18f]">Enter portal <span aria-hidden="true">→</span></span>
+        </div>
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -right-8 select-none text-[180px] font-black leading-none tracking-[-.12em] text-white/[.035] md:text-[280px]">VI</div>
+      </a>
+
       <section className="mb-10 overflow-hidden rounded-3xl border border-violet-300/15 bg-[radial-gradient(ellipse_at_80%_20%,#49306e_0%,transparent_42%),linear-gradient(120deg,#171326,#0d1020_65%,#090b17)] p-6 md:p-9">
         <p className="text-xs font-bold uppercase tracking-[.22em] text-violet-200">External browser game library</p>
         <div className="mt-3 grid gap-5 md:grid-cols-[1fr_auto] md:items-end">
