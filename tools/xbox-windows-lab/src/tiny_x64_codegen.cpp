@@ -1,5 +1,6 @@
 #include "compat/tiny_x64_codegen.hpp"
 
+#include <initializer_list>
 #include <limits>
 
 namespace streamivio::compat {
@@ -20,7 +21,7 @@ bool supported(const Instruction& instruction) {
     if (instruction.mnemonic == "nop") return bytes_equal(instruction, {0x90});
     if (instruction.mnemonic == "ret") return bytes_equal(instruction, {0xC3});
     if (instruction.mnemonic == "int3") return bytes_equal(instruction, {0xCC});
-    if (instruction.mnemonic == "mov_r64_imm64") {
+    if (instruction.mnemonic.starts_with("mov ")) {
         if (instruction.encoding.size() != 10) return false;
         const auto rex = std::to_integer<unsigned int>(instruction.encoding[0]);
         const auto opcode = std::to_integer<unsigned int>(instruction.encoding[1]);
