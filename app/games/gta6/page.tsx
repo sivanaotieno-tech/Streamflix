@@ -80,6 +80,21 @@ export default function GTA6Page() {
             <p className="mt-8 max-w-xl text-sm leading-7 text-white/65 md:text-base">
               A cinematic game portal built for Streamivio. Enter the player when a compatible, authorized browser build is connected.
             </p>
+            <div className="mt-8 grid max-w-3xl gap-5 rounded-2xl border border-white/10 bg-black/35 p-4 sm:grid-cols-[160px_1fr] sm:p-5">
+              <img src="https://www.rockstargames.com/VI/_next/static/media/mapPromoCardMobile.10u5jrd23dmdq.jpg?akim=1&imdensity=1&imwidth=3840" alt="Official Grand Theft Auto VI cover art poster from Rockstar Games" className="h-56 w-full rounded-lg object-cover object-center sm:h-full sm:min-h-56" />
+              <div className="flex flex-col justify-center">
+                <p className="text-[10px] font-bold uppercase tracking-[.3em] text-[#e8a16b]">Official game metadata</p>
+                <h2 className="mt-2 text-xl font-black uppercase tracking-tight">Grand Theft Auto VI</h2>
+                <p className="mt-2 text-sm leading-6 text-white/65">Jason and Lucia's story unfolds across Leonida, including Vice City, in Rockstar Games' latest open-world adventure.</p>
+                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                  <div><dt className="text-white/40">Release date</dt><dd className="mt-1 font-semibold text-white/85">November 19, 2026</dd></div>
+                  <div><dt className="text-white/40">Developer</dt><dd className="mt-1 font-semibold text-white/85">Rockstar Games</dd></div>
+                  <div><dt className="text-white/40">Publisher</dt><dd className="mt-1 font-semibold text-white/85">Rockstar Games</dd></div>
+                  <div><dt className="text-white/40">Platforms</dt><dd className="mt-1 font-semibold text-white/85">PlayStation 5 · Xbox Series X|S</dd></div>
+                </dl>
+                <a href="https://www.rockstargames.com/VI/media" target="_blank" rel="noopener noreferrer" className="mt-4 w-fit text-xs font-bold uppercase tracking-wider text-[#e8a16b] underline underline-offset-4 hover:text-[#ffc18f]">Official Rockstar media & artwork ↗</a>
+              </div>
+            </div>
             <div className="mt-9 flex flex-wrap items-center gap-4">
               <button
                 type="button"
