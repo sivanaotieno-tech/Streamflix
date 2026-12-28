@@ -14,6 +14,11 @@ const hash = (x: number, y: number) => {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return n - Math.floor(n);
 };
+const MISSIONS: Mission[] = [
+  { x: WORLD / 2 + 900, y: WORLD / 2 - 650, title: "Harbor delivery", reward: 350 },
+  { x: WORLD / 2 - 1100, y: WORLD / 2 + 900, title: "Downtown pickup", reward: 500 },
+  { x: WORLD / 2 + 1450, y: WORLD / 2 + 1150, title: "Sunset drop-off", reward: 650 },
+];
 
 export default function StreamivioOpenWorld() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -26,12 +31,6 @@ export default function StreamivioOpenWorld() {
     vehicles: [] as Vehicle[], people: [] as Pedestrian[], particles: [] as {x:number;y:number;life:number}[],
   });
 
-  const missions: Mission[] = [
-    { x: WORLD / 2 + 900, y: WORLD / 2 - 650, title: "Harbor delivery", reward: 350 },
-    { x: WORLD / 2 - 1100, y: WORLD / 2 + 900, title: "Downtown pickup", reward: 500 },
-    { x: WORLD / 2 + 1450, y: WORLD / 2 + 1150, title: "Sunset drop-off", reward: 650 },
-  ];
-
   const begin = useCallback(() => {
     const s = state.current;
     s.x = WORLD / 2; s.y = WORLD / 2; s.angle = 0; s.speed = 0;
@@ -42,7 +41,7 @@ export default function StreamivioOpenWorld() {
       color: ["#d8dce3", "#a6b8c9", "#b86b54", "#d2b56e", "#6c8c79"][i % 5], ai: i % 4,
     }));
     s.people = Array.from({length: 95}, (_, i) => ({ x: 200 + (i * 239) % (WORLD - 400), y: 200 + (i * 421) % (WORLD - 400), phase: i }));
-    setHud({ speed: 0, cash: 250, mission: missions[0].title, vehicle: "Sentinel", health: 100 });
+    setHud({ speed: 0, cash: 250, mission: MISSIONS[0].title, vehicle: "Sentinel", health: 100 });
     setPaused(false); setStarted(true);
   }, []);
 
@@ -87,10 +86,10 @@ export default function StreamivioOpenWorld() {
           if (car.y < 60 || car.y > WORLD-60) car.angle = -car.angle;
         }
         for (const p of s.people) { p.phase += dt; p.x += Math.sin(p.phase * .7) * dt * 7; p.y += Math.cos(p.phase * .5) * dt * 5; }
-        const target = missions[s.missionIndex % missions.length];
+        const target = MISSIONS[s.missionIndex % missions.length];
         if (Math.hypot(s.x-target.x, s.y-target.y) < 90) {
           s.cash += target.reward; s.completed++; s.missionIndex++;
-          setHud({ speed: Math.round(Math.abs(s.speed)*.22), cash: s.cash, mission: "Completed! " + missions[s.missionIndex % missions.length].title, vehicle: "Sentinel", health: s.health });
+          setHud({ speed: Math.round(Math.abs(s.speed)*.22), cash: s.cash, mission: "Completed! " + MISSIONS[s.missionIndex % missions.length].title, vehicle: "Sentinel", health: s.health });
         }
         if (Math.abs(s.speed) > 140 && s.vehicles.some(v => Math.hypot(s.x-v.x,s.y-v.y)<42)) {
           s.speed *= -.28; s.health = Math.max(0, s.health - 3);
@@ -131,7 +130,7 @@ export default function StreamivioOpenWorld() {
         ctx.restore();
       }
       for(const p of s.people){ctx.fillStyle="#e6c9a2";ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill();ctx.fillStyle="#26333a";ctx.fillRect(p.x-3,p.y+4,6,9);}
-      const target=missions[s.missionIndex%missions.length];
+      const target=MISSIONS[s.missionIndex%missions.length];
       ctx.strokeStyle="#5cc8ff";ctx.lineWidth=5;ctx.beginPath();ctx.arc(target.x,target.y,38+Math.sin(time/180)*8,0,Math.PI*2);ctx.stroke();
       ctx.fillStyle="#5cc8ff";ctx.font="bold 18px Arial";ctx.fillText("MISSION",target.x-42,target.y-52);
       // Player vehicle
@@ -158,7 +157,7 @@ export default function StreamivioOpenWorld() {
       ctx.fillStyle="#56645b";ctx.fillRect(mx,my,ms,ms);
       ctx.fillStyle="#34383b";
       for(let i=0;i<5;i++){ctx.fillRect(mx+i*32,my,8,ms);ctx.fillRect(mx,my+i*32,ms,8);}
-      const tx=mx+((missions[s.missionIndex%missions.length].x/WORLD)*ms),ty=my+((missions[s.missionIndex%missions.length].y/WORLD)*ms);
+      const tx=mx+((MISSIONS[s.missionIndex%missions.length].x/WORLD)*ms),ty=my+((MISSIONS[s.missionIndex%missions.length].y/WORLD)*ms);
       ctx.fillStyle="#5cc8ff";ctx.beginPath();ctx.arc(tx,ty,4,0,Math.PI*2);ctx.fill();
       ctx.fillStyle="#f1c27b";ctx.beginPath();ctx.arc(mx+(s.x/WORLD)*ms,my+(s.y/WORLD)*ms,4,0,Math.PI*2);ctx.fill();
       if(paused){ctx.fillStyle="#03070acc";ctx.fillRect(0,0,w,h);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="900 42px Arial";ctx.fillText("PAUSED",w/2,h/2);ctx.font="15px Arial";ctx.fillText("Press P to resume",w/2,h/2+32);ctx.textAlign="left";}
@@ -167,9 +166,9 @@ export default function StreamivioOpenWorld() {
       raf=requestAnimationFrame(draw);
     };
     raf=requestAnimationFrame(draw);
-    const hudTimer=window.setInterval(()=>{const s=state.current;setHud({speed:Math.round(Math.abs(s.speed)*.22),cash:s.cash,mission:missions[s.missionIndex%missions.length].title,vehicle:"Sentinel",health:s.health});},500);
+    const hudTimer=window.setInterval(()=>{const s=state.current;setHud({speed:Math.round(Math.abs(s.speed)*.22),cash:s.cash,mission:MISSIONS[s.missionIndex%missions.length].title,vehicle:"Sentinel",health:s.health});},500);
     return ()=>{cancelAnimationFrame(raf);window.clearInterval(hudTimer);};
-  }, [started, paused, missions]);
+  }, [started, paused]);
 
   return (
     <main className="min-h-screen bg-[#080b10] text-white">
