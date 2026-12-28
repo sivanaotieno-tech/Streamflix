@@ -67,6 +67,7 @@ export default function GTA6Page() {
           <a href="/games" className="text-xs font-bold uppercase tracking-[.28em] text-white/65 transition hover:text-white">← Streamivio Arcade</a>
           <span className="rounded-full border border-white/15 bg-black/25 px-4 py-2 text-[10px] font-semibold uppercase tracking-[.24em] text-white/55">Browser game portal</span>
           <a href="/games/gta6/runtime" className="rounded-full border border-[#e8a06b]/40 px-4 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#e8a06b] transition hover:bg-[#e8a06b]/10">Runtime Lab ↗</a>
+          <a href="/games/gta6/runtime/play" className="rounded-full bg-[#e8a06b] px-4 py-2 text-[10px] font-black uppercase tracking-[.18em] text-black transition hover:bg-[#f2bd8d]">Play Open World ↗</a>
         </header>
 
         <section className="relative z-10 mx-auto flex min-h-[78vh] max-w-7xl flex-col justify-center px-6 pb-20 pt-8 md:px-12">
