@@ -35,7 +35,7 @@ export default function GamesPage() {
           <img src="https://www.rockstargames.com/VI/_next/static/media/mapPromoCardMobile.10u5jrd23dmdq.jpg?akim=1&imdensity=1&imwidth=3840" alt="Official Grand Theft Auto VI cover art poster from Rockstar Games" className="absolute inset-0 h-full w-full object-cover object-center transition duration-700 group-hover:scale-[1.03]" />
         </div>
         <div className="relative z-10 flex flex-col justify-center p-7 md:p-10">
-          <p className="text-[10px] font-bold uppercase tracking-[.32em] text-[#e8a06b]">Featured game · Rockstar Games</p>
+          <p className="text-[10px] font-bold uppercase tracking-[.32em] text-[#e8a06b]">Games Spotlight · Rockstar Games</p>
           <h2 className="mt-3 text-4xl font-black uppercase tracking-[-.06em] md:text-6xl">Grand Theft Auto VI</h2>
           <p className="mt-3 max-w-lg text-sm leading-6 text-white/70">Welcome to Leonida. Join Jason and Lucia in Rockstar Games' open-world crime saga set in Vice City and beyond.</p>
           <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 text-xs">
