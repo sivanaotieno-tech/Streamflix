@@ -11,10 +11,12 @@ export default function BrowserRuntimeLab() {
   const [message, setMessage] = useState("Choose a WebAssembly runtime module to begin.");
   const [fileName, setFileName] = useState("");
   const [gpuAvailable, setGpuAvailable] = useState(false);
+  const [webglAvailable, setWebglAvailable] = useState(false);
   const [gamepadConnected, setGamepadConnected] = useState(false);
 
   useEffect(() => {
     setGpuAvailable("gpu" in navigator);
+    setWebglAvailable(Boolean(canvasRef.current?.getContext("webgl2")));
     const updatePads = () => setGamepadConnected(Array.from(navigator.getGamepads()).some(Boolean));
     window.addEventListener("gamepadconnected", updatePads);
     window.addEventListener("gamepaddisconnected", updatePads);
@@ -105,7 +107,7 @@ export default function BrowserRuntimeLab() {
               <p className="text-[10px] font-bold uppercase tracking-[.25em] text-[#e8a06b]">Host capabilities</p>
               <div className="mt-5 space-y-4 text-sm">
                 <div className="flex items-center justify-between"><span className="text-white/65">WebAssembly</span><strong className="text-emerald-300">Supported</strong></div>
-                <div className="flex items-center justify-between"><span className="text-white/65">WebGL 2</span><strong className="text-white/80">{canvasRef.current ? "Available on canvas" : "On launch"}</strong></div>
+                <div className="flex items-center justify-between"><span className="text-white/65">WebGL 2</span><strong className="text-white/80">{webglAvailable ? "Available" : "Unavailable"}</strong></div>
                 <div className="flex items-center justify-between"><span className="text-white/65">WebGPU API</span><strong className={gpuAvailable ? "text-emerald-300" : "text-amber-300"}>{gpuAvailable ? "Detected" : "Not detected"}</strong></div>
                 <div className="flex items-center justify-between"><span className="text-white/65">Gamepad</span><strong className={gamepadConnected ? "text-emerald-300" : "text-white/50"}>{gamepadConnected ? "Connected" : "Waiting"}</strong></div>
               </div>
