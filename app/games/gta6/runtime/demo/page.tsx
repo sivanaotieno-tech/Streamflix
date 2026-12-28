@@ -9,7 +9,6 @@ export default function CitySandbox() {
   const keys = useRef(new Set<string>());
   const vehicle = useRef<Vehicle>({ x: 480, y: 340, angle: -Math.PI / 2, speed: 0 });
   const [help, setHelp] = useState("Use WASD or arrow keys to drive. Connect a controller for gamepad input.");
-  const [running, setRunning] = useState(true);
 
   useEffect(() => {
     const canvas = canvasRef.current;
