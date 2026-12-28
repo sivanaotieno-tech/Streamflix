@@ -84,6 +84,8 @@ export default function BrowserRuntimeLab() {
           <p className="mt-4 max-w-3xl text-sm leading-7 text-white/60">The first browser-runtime foundation: WebAssembly module loading, WebGL 2 context creation, browser capability checks and gamepad detection. This is an engine host prototype, not a playable GTA VI conversion.</p>
         </header>
 
+        <div className="mt-6"><a href="/games/gta6/runtime/demo" className="inline-flex items-center gap-2 rounded-xl bg-[#e8a06b] px-5 py-3 text-sm font-black text-black transition hover:bg-[#f1b98f]">▶ Launch playable City Sandbox</a><p className="mt-2 text-xs text-white/45">Original browser driving prototype · keyboard and gamepad support</p></div>
+
         <section className="mt-7 grid gap-5 lg:grid-cols-[1.35fr_.65fr]">
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#10131b]">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
