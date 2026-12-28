@@ -76,6 +76,7 @@ export default function BrowserRuntimeLab() {
           <p className="text-[10px] font-bold uppercase tracking-[.35em] text-[#e8a06b]">Streamivio engineering</p>
           <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">Browser Game Runtime</h1>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-white/60">A WebAssembly host for Chrome with versioned engine ABI validation, WebGL2 frame presentation, frame scheduling, keyboard input and gamepad forwarding.</p>
+          <a href="/games/gta6/runtime/play" className="mt-6 inline-flex rounded-xl bg-[#e8a06b] px-5 py-3 text-xs font-black tracking-wider text-black transition hover:bg-[#f2bd8d]">PLAY THE STREAMIVIO OPEN WORLD ↗</a>
         </header>
 
         <section className="mt-7 grid gap-5 lg:grid-cols-[1.35fr_.65fr]">
