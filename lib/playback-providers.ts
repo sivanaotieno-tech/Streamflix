@@ -67,18 +67,6 @@ export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvid
     url: `https://bingeapi.st/embed/${kind === "tv" ? "tv" : "movie"}/${encodedId}${episodePath}`,
   });
 
-  const varkaiId = isAnime
-    ? (isAnimeId(animeId) ? animeId : isTmdbId(tmdbId) ? tmdbId : "")
-    : isTmdbId(tmdbId) ? tmdbId : "";
-  if (varkaiId) {
-    const path = isAnime
-      ? `/embed/anime/${encodeURIComponent(varkaiId)}/${episode || 1}?audio=${audio || "sub"}&server=odin`
-      : kind === "tv"
-        ? `/embed/tv/${encodeURIComponent(varkaiId)}${episodePath}`
-        : `/embed/movie/${encodeURIComponent(varkaiId)}`;
-    providers.push({ id: "varkai", name: "Varkai", url: `https://varkai.st${path}` });
-  }
-
   if (providerId) providers.push({
     id: "vixsrc",
     name: "VixSRC",
