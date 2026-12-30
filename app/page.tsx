@@ -182,7 +182,7 @@ export default function Home(){
   const lastAutoSkipRef=useRef<string>("");
   const[pendingDirectResume,setPendingDirectResume]=useState(0);
 
-  // Give BingeAPI a chance first, then Vidsrc, then play a random MP4 prank if neither responds.
+  // Give BingeAPI a chance first, then use the configured Vidsrc fallback for upcoming titles.
   useEffect(()=>{
     if(!isUpcomingMovie(selected,titleDetails))return;
     if(playbackFormat==="bingeapi"){
@@ -193,12 +193,6 @@ export default function Home(){
         setPlaybackUrl("https://vidsrc.sh/embed/"+(tv?"tv":"movie")+"/"+encodeURIComponent(bingeApiId)+episodePath);
         setPlaybackFormat("embed");
       },20000);
-      return()=>window.clearTimeout(timer);
-    }
-    if(playbackFormat==="embed"){
-      const timer=window.setTimeout(()=>{
-        const randomVideo=PRANK_MP4S[Math.floor(Math.random()*PRANK_MP4S.length)];
-      },25000);
       return()=>window.clearTimeout(timer);
     }
   },[playbackFormat,selected,titleDetails,playbackUrl,bingeApiId,season,episode]);
