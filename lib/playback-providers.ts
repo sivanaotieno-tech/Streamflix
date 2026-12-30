@@ -1,4 +1,4 @@
-export type PlaybackProviderId = "bingeapi" | "varkai" | "vidsrc" | "embedo";
+export type PlaybackProviderId = "bingeapi" | "vixsrc" | "vidsrc" | "embedo";
 
 export type PlaybackProvider = {
   id: PlaybackProviderId;
@@ -19,7 +19,7 @@ type ProviderOptions = {
 
 const providerHosts: Record<PlaybackProviderId, string> = {
   bingeapi: "bingeapi.st",
-  varkai: "varkai.st",
+  vixsrc: "vixsrc.to",
   vidsrc: "vidsrc.sh",
   embedo: "embedo.cc",
 };
@@ -79,6 +79,11 @@ export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvid
     providers.push({ id: "varkai", name: "Varkai", url: `https://varkai.st${path}` });
   }
 
+  if (providerId) providers.push({
+    id: "vixsrc",
+    name: "VixSRC",
+    url: `https://vixsrc.to/${kind === "tv" ? `tv/${encodedId}/${season}/${episode}` : `movie/${encodedId}`}`,
+  });
   if (providerId) providers.push({
     id: "vidsrc",
     name: "VidSrc",
