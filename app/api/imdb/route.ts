@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   const suppliedId = (params.get("imdb_id") || params.get("imdbId") || params.get("id") || "").trim();
   const year = (params.get("year") || "").trim().slice(0, 4);
   const type = (params.get("type") || "movie").trim().toLowerCase();
-  const validId = /^tt\\d{5,12}$/i.test(suppliedId);
+  const validId = /^tt\d{5,12}$/i.test(suppliedId);
 
   if (!validId && title.length < 2) {
     return NextResponse.json({ available: false, error: "Provide an IMDb ID or a title with at least two characters." }, { status: 400, headers: { "Cache-Control": "no-store" } });
