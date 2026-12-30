@@ -109,9 +109,12 @@ export default function MangaPage() {
       const response = await fetch("/api/mangadex/live?action=pages&chapterId=" + encodeURIComponent(chapter.id), { cache: "no-store" });
       const json: MangaDexPages & { detail?: string } = await response.json();
       if (!response.ok) throw new Error(json.detail || "Chapter pages could not be loaded.");
-      const filenames = json.chapter?.data || [];
+      const standardPages = json.chapter?.data || [];
+      const dataSaverPages = json.chapter?.dataSaver || [];
+      const filenames = standardPages.length ? standardPages : dataSaverPages;
+      const qualityPath = standardPages.length ? "data" : "data-saver";
       if (!json.baseUrl || !json.chapter?.hash || !filenames.length) throw new Error("This chapter has no readable page images.");
-      setMdPages(filenames.map(file => json.baseUrl + "/data/" + json.chapter.hash + "/" + encodeURIComponent(file)));
+      setMdPages(filenames.map(file => json.baseUrl + "/" + qualityPath + "/" + json.chapter.hash + "/" + encodeURIComponent(file)));
       setMdReading(true);
     } catch (err) {
       setMdError(err instanceof Error ? err.message : "Chapter pages could not be loaded.");
@@ -182,7 +185,7 @@ export default function MangaPage() {
         </button>)}</div>}
         {selectedManga && <div className="mb-6 rounded-2xl border border-white/10 bg-black/20 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">{selectedManga.title?.en || Object.values(selectedManga.title || {})[0]}</h3><p className="mt-1 text-xs text-zinc-500">English chapter list · {mdChapters.length} loaded</p></div><span className="text-xs text-emerald-300">MangaDex</span></div>
-          {mdChapters.length>0 && <div className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">{mdChapters.map((chapter,index)=><button key={chapter.id} onClick={()=>void openMangaDexChapter(chapter)} className={"rounded-xl border px-3 py-3 text-left text-xs "+(selectedChapter?.id===chapter.id?"border-emerald-300 bg-emerald-300/10":"border-white/10 hover:bg-white/5")}><span className="font-semibold">Chapter {chapter.chapter || "—"}{chapter.title?" · "+chapter.title:""}</span><span className="mt-1 block text-zinc-500">Volume {chapter.volume || "—"} · {chapter.pages} pages{chapter.groups?.length?" · "+chapter.groups.map(group=>group.name).join(", "):""}</span></button>)}</div>}
+          {mdChapters.length>0 && <div className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">{mdChapters.map((chapter,index)=>chapter.externalUrl?<a key={chapter.id} href={chapter.externalUrl} target="_blank" rel="noreferrer" className="rounded-xl border border-white/10 px-3 py-3 text-left text-xs hover:bg-white/5"><span className="font-semibold">Chapter {chapter.chapter || "—"}{chapter.title?" · "+chapter.title:""}</span><span className="mt-1 block text-zinc-500">External chapter link · {chapter.groups?.map(group=>group.name).join(", ")||"Publisher source"}</span></a>:<button key={chapter.id} onClick={()=>void openMangaDexChapter(chapter)} className={"rounded-xl border px-3 py-3 text-left text-xs "+(selectedChapter?.id===chapter.id?"border-emerald-300 bg-emerald-300/10":"border-white/10 hover:bg-white/5")}><span className="font-semibold">Chapter {chapter.chapter || "—"}{chapter.title?" · "+chapter.title:""}</span><span className="mt-1 block text-zinc-500">Volume {chapter.volume || "—"} · {chapter.pages} pages{chapter.groups?.length?" · "+chapter.groups.map(group=>group.name).join(", "):""}</span></button>)}</div>}
         </div>}
         {mdReading && mdPages.length>0 && <div className="mb-5 overflow-hidden rounded-2xl border border-white/10 bg-black/40 p-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold">{selectedManga?.title?.en || "Manga"} · Chapter {selectedChapter?.chapter || "—"}</p><p className="mt-1 text-xs text-zinc-500">Page-by-page image reader · {mdPages.length} pages</p></div><button onClick={()=>setMdReading(false)} className="rounded-full border border-white/15 px-3 py-2 text-xs">Close reader</button></div>
