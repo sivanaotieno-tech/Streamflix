@@ -55,7 +55,7 @@ export default function GamesPage() {
           <div>
             <h2 className="max-w-2xl text-3xl font-bold tracking-tight md:text-4xl">More games. Less setup.</h2>
             <p className="mt-3 max-w-xl text-sm leading-6 text-white/70">
-              Browse Stellite’s webports and browser games from Streamivio. When its site permits embedding, you can keep the experience in this window.
+              Browse Stellite’s live marketplace of webports and browser games. Open a title from the embedded catalogue; if Stellite blocks framing for a game, launch it on Stellite in a new tab.
             </p>
           </div>
           <button
@@ -119,7 +119,7 @@ export default function GamesPage() {
             </div>
             <div className="flex items-center gap-2">
               <a
-                href="https://stellite.games/"
+                href="https://stellite.games/marketplace"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/80 transition hover:bg-white/10"
@@ -138,7 +138,7 @@ export default function GamesPage() {
           <div className="relative min-h-0 flex-1 bg-black">
             <iframe
               title="Stellite Games library"
-              src="https://stellite.games/"
+              src="https://stellite.games/marketplace"
               className="h-full w-full border-0 bg-black"
               allow="autoplay; fullscreen; gamepad"
               allowFullScreen
@@ -146,7 +146,7 @@ export default function GamesPage() {
             />
           </div>
           <p className="border-t border-white/10 bg-[#0b0d18] px-4 py-2 text-center text-[11px] text-white/45">
-            Stellite is an independent game platform. If its page refuses to display here, use “Open separately”.
+            Stellite is an independent platform. Some games may open in a new tab when their own security settings prevent embedded playback.
           </p>
         </div>
       )}
