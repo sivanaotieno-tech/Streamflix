@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Search, RefreshCw, ExternalLink, Sparkles } from "lucide-react";
 
@@ -112,7 +112,7 @@ export default function AniListCatalog() {
                 </div>
                 <div className="p-3">
                   <p className="line-clamp-2 min-h-10 text-sm font-bold">{anime.title}</p>
-                  <p className="mt-1 text-xs text-zinc-500">{anime.year || "Year unknown"}{anime.format ? " · " + anime.format.replaceAll("_", " ") : ""}</p>
+                  <p className="mt-1 text-xs text-zinc-500">{anime.year || "Year unknown"}{anime.format ? " · " + anime.format.replace(/_/g, " ") : ""}</p>
                   {anime.episodes ? <p className="mt-1 text-[10px] text-zinc-600">{anime.episodes} episodes</p> : null}
                 </div>
               </a>
