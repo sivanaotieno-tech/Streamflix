@@ -1,1 +1,5 @@
-import CatalogPage from "@/components/catalog-page";export default function Anime(){return <CatalogPage heading="Anime" scope="anime"/>}
+import AniListCatalog from "@/components/anilist-catalog";
+
+export default function AnimePage() {
+  return <AniListCatalog />;
+}
