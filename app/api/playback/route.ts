@@ -107,6 +107,21 @@ export async function GET(request: NextRequest) {
   const varkaiId = isAnime
     ? (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : /^\d{1,12}$/.test(id) ? id : "")
     : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
+  if (provider === "vixsrc" && process.env.STREAMIVIO_VIXSRC_ENABLED !== "false" && (isImdbId(resolvedId) || /^\\d{1,12}$/.test(resolvedTmdbId))) {
+    const tv = isTvType(requestedType);
+    const vixsrcId = isImdbId(resolvedId) ? resolvedId : resolvedTmdbId;
+    const playerUrl = tv
+      ? `https://vixsrc.to/tv/${encodeURIComponent(vixsrcId)}/${Number(season || 1)}/${Number(episode || 1)}`
+      : `https://vixsrc.to/movie/${encodeURIComponent(vixsrcId)}`;
+    return NextResponse.json({
+      available: true, playback_verified: false, provider: "vixsrc", format: "embed",
+      player_url: playerUrl, content_id: vixsrcId, kind: tv ? "tv" : "movie",
+      season: tv ? Number(season || 1) : undefined, episode: tv ? Number(episode || 1) : undefined,
+      title: (local as any)?.title || title || undefined, source: "vixsrc",
+      notice: "VixSRC player selected; title availability is confirmed inside the embedded player."
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   if (provider === "varkai" && process.env.STREAMIVIO_VARKAI_ENABLED !== "false" && varkaiId) {
     const tv = isTvType(requestedType);
     const playerUrl = isAnime
@@ -189,6 +204,21 @@ export async function GET(request: NextRequest) {
   if (isImdbId(resolvedId)) {
     const resolved = await resolveConfiguredSource(resolvedId);
     if (resolved) return NextResponse.json({ available: true, playback_verified: false, ...resolved, content_id: resolvedId, title: (local as any)?.title || title || undefined, source: "streamivio-authorised-resolver", notice: "The configured source still requires an end-to-end playback check." }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (process.env.STREAMIVIO_VIXSRC_ENABLED !== "false" && (isImdbId(resolvedId) || /^\\d{1,12}$/.test(resolvedTmdbId))) {
+    const tv = isTvType(requestedType);
+    const vixsrcId = isImdbId(resolvedId) ? resolvedId : resolvedTmdbId;
+    const playerUrl = tv
+      ? `https://vixsrc.to/tv/${encodeURIComponent(vixsrcId)}/${Number(season || 1)}/${Number(episode || 1)}`
+      : `https://vixsrc.to/movie/${encodeURIComponent(vixsrcId)}`;
+    return NextResponse.json({
+      available: true, playback_verified: false, provider: "vixsrc", format: "embed",
+      player_url: playerUrl, content_id: vixsrcId, kind: tv ? "tv" : "movie",
+      season: tv ? Number(season || 1) : undefined, episode: tv ? Number(episode || 1) : undefined,
+      title: (local as any)?.title || title || undefined, source: "vixsrc",
+      notice: "VixSRC fallback player selected; title availability is confirmed inside the embedded player."
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 
   if (process.env.STREAMIVIO_VIDSRC_ENABLED !== "false" && vidsrcId) {
