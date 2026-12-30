@@ -228,8 +228,10 @@ export async function GET(request: NextRequest) {
   let metadata: AnyRecord | null = null;
   let resolvedProviderId = /^tt\d+$/i.test(imdbId) ? imdbId : /^tt\d+$/i.test(id) ? id :
     (/^tt\d+$/i.test(String(local?.imdbId || "")) ? String(local?.imdbId || "") : "");
-  const kind = ["tv", "anime", "documentary", "documentaries", "kids", "reality", "tvshow", "series"].includes(suppliedType) ||
-    ["tv", "anime", "documentary", "kids", "reality"].includes(String(local?.type || ""))
+  // Use the catalog's actual media type when callers identify a title by its local ID.
+  // Otherwise anime and TV titles silently fall through the movie IMDb lookup path.
+  const effectiveType = suppliedTypeParam ? suppliedType : String(local?.type || suppliedType).toLowerCase();
+  const kind = ["tv", "anime", "documentary", "documentaries", "kids", "reality", "tvshow", "series", "tv show", "tvseries"].includes(effectiveType)
     ? "tv" : "movie";
 
   if (serviceBase && !game) {
@@ -264,14 +266,14 @@ export async function GET(request: NextRequest) {
     imdbMatch = await resolveImdbTitle(
       titleQuery || String(local?.title || ""),
       String(local?.year || ""),
-      suppliedType,
+      effectiveType,
       resolvedProviderId,
     );
     if (!resolvedProviderId && imdbMatch) resolvedProviderId = imdbMatch.imdbId;
   }
 
   if (!game && resolvedProviderId) {
-    const imdbDetails = await getImdbMetadata(resolvedProviderId, suppliedType);
+    const imdbDetails = await getImdbMetadata(resolvedProviderId, effectiveType);
     if (imdbDetails) {
       metadata = {
         ...metadata,
