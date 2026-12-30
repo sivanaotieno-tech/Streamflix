@@ -52,7 +52,7 @@ export function isTrustedPlaybackProviderUrl(
 export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvider[] {
   const { imdbId, tmdbId, animeId, kind, isAnime = false, season, episode, audio } = options;
   const providerId = isTmdbId(tmdbId) ? tmdbId : isImdbId(imdbId) ? imdbId : "";
-  if (!providerId) return [];
+  if (!providerId && !(isAnime && isAnimeId(animeId))) return [];
 
   const episodic = kind === "tv" && Number.isSafeInteger(season) && Number.isSafeInteger(episode)
     && Number(season) > 0 && Number(episode) > 0;
@@ -61,7 +61,7 @@ export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvid
   const encodedId = encodeURIComponent(providerId);
   const providers: PlaybackProvider[] = [];
   const episodePath = episodic ? `/${season}/${episode}` : "";
-  providers.push({
+  if (providerId) providers.push({
     id: "bingeapi",
     name: "BingeAPI",
     url: `https://bingeapi.st/embed/${kind === "tv" ? "tv" : "movie"}/${encodedId}${episodePath}`,
@@ -79,7 +79,7 @@ export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvid
     providers.push({ id: "varkai", name: "Varkai", url: `https://varkai.st${path}` });
   }
 
-  providers.push({
+  if (providerId) providers.push({
     id: "vidsrc",
     name: "VidSrc",
     url: `https://vidsrc.sh/embed/${kind === "tv" ? "tv" : "movie"}/${encodedId}${episodePath}`,
