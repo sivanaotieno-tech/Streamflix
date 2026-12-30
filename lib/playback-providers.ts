@@ -9,12 +9,9 @@ export type PlaybackProvider = {
 type ProviderOptions = {
   imdbId?: string;
   tmdbId?: string;
-  animeId?: string;
   kind: "movie" | "tv";
-  isAnime?: boolean;
   season?: number | null;
   episode?: number | null;
-  audio?: "sub" | "dub" | null;
 };
 
 const providerHosts: Record<PlaybackProviderId, string> = {
@@ -29,9 +26,6 @@ const isTmdbId = (value: string | undefined): value is string =>
 
 const isImdbId = (value: string | undefined): value is string =>
   Boolean(value && /^tt\d{5,12}$/i.test(value));
-
-const isAnimeId = (value: string | undefined): value is string =>
-  Boolean(value && /^[a-zA-Z0-9_-]{1,64}$/.test(value));
 
 export function isTrustedPlaybackProviderUrl(
   providerId: string,
@@ -52,7 +46,7 @@ export function isTrustedPlaybackProviderUrl(
 export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvider[] {
   const { imdbId, tmdbId, kind, season, episode } = options;
   const providerId = isTmdbId(tmdbId) ? tmdbId : isImdbId(imdbId) ? imdbId : "";
-  if (!providerId && !(isAnime && isAnimeId(animeId))) return [];
+  if (!providerId) return [];
 
   const episodic = kind === "tv" && Number.isSafeInteger(season) && Number.isSafeInteger(episode)
     && Number(season) > 0 && Number(episode) > 0;
