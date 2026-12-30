@@ -107,7 +107,7 @@ export async function GET(request: NextRequest) {
   const varkaiId = isAnime
     ? (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : /^\d{1,12}$/.test(id) ? id : "")
     : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
-  if (provider === "vixsrc" && process.env.STREAMIVIO_VIXSRC_ENABLED !== "false" && (isImdbId(resolvedId) || /^\\d{1,12}$/.test(resolvedTmdbId))) {
+  if (provider === "vixsrc" && process.env.STREAMIVIO_VIXSRC_ENABLED !== "false" && (isImdbId(resolvedId) || /^\d{1,12}$/.test(resolvedTmdbId))) {
     const tv = isTvType(requestedType);
     const vixsrcId = isImdbId(resolvedId) ? resolvedId : resolvedTmdbId;
     const playerUrl = tv
@@ -206,7 +206,7 @@ export async function GET(request: NextRequest) {
     if (resolved) return NextResponse.json({ available: true, playback_verified: false, ...resolved, content_id: resolvedId, title: (local as any)?.title || title || undefined, source: "streamivio-authorised-resolver", notice: "The configured source still requires an end-to-end playback check." }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  if (process.env.STREAMIVIO_VIXSRC_ENABLED !== "false" && (isImdbId(resolvedId) || /^\\d{1,12}$/.test(resolvedTmdbId))) {
+  if (process.env.STREAMIVIO_VIXSRC_ENABLED !== "false" && (isImdbId(resolvedId) || /^\d{1,12}$/.test(resolvedTmdbId))) {
     const tv = isTvType(requestedType);
     const vixsrcId = isImdbId(resolvedId) ? resolvedId : resolvedTmdbId;
     const playerUrl = tv
