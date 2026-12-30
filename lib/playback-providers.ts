@@ -9,6 +9,9 @@ export type PlaybackProvider = {
 type ProviderOptions = {
   imdbId?: string;
   tmdbId?: string;
+  animeId?: string;
+  isAnime?: boolean;
+  audio?: "sub" | "dub" | null;
   kind: "movie" | "tv";
   season?: number | null;
   episode?: number | null;
