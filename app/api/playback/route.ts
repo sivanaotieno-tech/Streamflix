@@ -102,11 +102,6 @@ export async function GET(request: NextRequest) {
     if (match?.imdbId) resolvedId = match.imdbId.toLowerCase();
   }
   const bingeContentId = isImdbId(resolvedId) ? resolvedId : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
-  const audio = cleanParam(params.get("audio") || "sub").toLowerCase() === "dub" ? "dub" : "sub";
-  const isAnime = ["anime", "animation"].includes(requestedType);
-  const varkaiId = isAnime
-    ? (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : /^\d{1,12}$/.test(id) ? id : "")
-    : (/^\d{1,12}$/.test(resolvedTmdbId) ? resolvedTmdbId : "");
   if (provider === "vixsrc" && process.env.STREAMIVIO_VIXSRC_ENABLED !== "false" && (isImdbId(resolvedId) || /^\d{1,12}$/.test(resolvedTmdbId))) {
     const tv = isTvType(requestedType);
     const vixsrcId = isImdbId(resolvedId) ? resolvedId : resolvedTmdbId;
@@ -122,30 +117,14 @@ export async function GET(request: NextRequest) {
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  if (provider === "varkai" && process.env.STREAMIVIO_VARKAI_ENABLED !== "false" && varkaiId) {
-    const tv = isTvType(requestedType);
-    const playerUrl = isAnime
-      ? `https://varkai.st/embed/anime/${encodeURIComponent(varkaiId)}/${Number(episode || 1)}?audio=${audio}&server=odin`
-      : tv
-        ? `https://varkai.st/embed/tv/${encodeURIComponent(varkaiId)}/${Number(season || 1)}/${Number(episode || 1)}`
-        : `https://varkai.st/embed/movie/${encodeURIComponent(varkaiId)}`;
-    return NextResponse.json({
-      available: true, playback_verified: false, provider: "varkai", format: "embed",
-      player_url: playerUrl, content_id: varkaiId, kind: isAnime ? "anime" : tv ? "tv" : "movie",
-      season: tv ? Number(season || 1) : undefined, episode: tv || isAnime ? Number(episode || 1) : undefined,
-      audio: isAnime ? audio : undefined, title: (local as any)?.title || title || undefined,
-      source: "varkai", notice: "Varkai player selected; its internal server pool handles upstream server selection."
-    }, { headers: { "Cache-Control": "no-store" } });
-  }
-
-  if (provider === "embedo" && process.env.STREAMIVIO_EMBEDO_ENABLED !== "false" && varkaiId) {
+  if (provider === "embedo" && process.env.STREAMIVIO_EMBEDO_ENABLED !== "false" && /^\d{1,12}$/.test(resolvedTmdbId)) {
     const tv = isTvType(requestedType);
     const playerUrl = tv
-      ? `https://embedo.cc/embed/tv/${encodeURIComponent(varkaiId)}/${Number(season || 1)}/${Number(episode || 1)}?brand=Streamivio`
-      : `https://embedo.cc/embed/movie/${encodeURIComponent(varkaiId)}?brand=Streamivio`;
+      ? `https://embedo.cc/embed/tv/${encodeURIComponent(resolvedTmdbId)}/${Number(season || 1)}/${Number(episode || 1)}?brand=Streamivio`
+      : `https://embedo.cc/embed/movie/${encodeURIComponent(resolvedTmdbId)}?brand=Streamivio`;
     return NextResponse.json({
       available: true, playback_verified: false, provider: "embedo", format: "embed",
-      player_url: playerUrl, content_id: varkaiId, kind: tv ? "tv" : "movie",
+      player_url: playerUrl, content_id: resolvedTmdbId, kind: tv ? "tv" : "movie",
       season: tv ? Number(season || 1) : undefined, episode: tv ? Number(episode || 1) : undefined,
       title: (local as any)?.title || title || undefined, source: "embedo",
       notice: "Emb​​edo fallback player selected; stream availability is confirmed by the embedded player."
@@ -238,6 +217,20 @@ export async function GET(request: NextRequest) {
       title: (local as any)?.title || title || undefined,
       source: "vidsrc",
       notice: "Vidsrc embed selected. Stream availability is confirmed by the embedded player.",
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (process.env.STREAMIVIO_EMBEDO_ENABLED !== "false" && /^\d{1,12}$/.test(resolvedTmdbId)) {
+    const tv = isTvType(requestedType);
+    const playerUrl = tv
+      ? `https://embedo.cc/embed/tv/${encodeURIComponent(resolvedTmdbId)}/${Number(season || 1)}/${Number(episode || 1)}?brand=Streamivio`
+      : `https://embedo.cc/embed/movie/${encodeURIComponent(resolvedTmdbId)}?brand=Streamivio`;
+    return NextResponse.json({
+      available: true, playback_verified: false, provider: "embedo", format: "embed",
+      player_url: playerUrl, content_id: resolvedTmdbId, kind: tv ? "tv" : "movie",
+      season: tv ? Number(season || 1) : undefined, episode: tv ? Number(episode || 1) : undefined,
+      title: (local as any)?.title || title || undefined, source: "embedo",
+      notice: "Emb​​edo fallback player selected; stream availability is confirmed inside the embedded player."
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
