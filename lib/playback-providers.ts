@@ -50,7 +50,7 @@ export function isTrustedPlaybackProviderUrl(
 }
 
 export function buildPlaybackProviders(options: ProviderOptions): PlaybackProvider[] {
-  const { imdbId, tmdbId, animeId, kind, isAnime = false, season, episode, audio } = options;
+  const { imdbId, tmdbId, kind, season, episode } = options;
   const providerId = isTmdbId(tmdbId) ? tmdbId : isImdbId(imdbId) ? imdbId : "";
   if (!providerId && !(isAnime && isAnimeId(animeId))) return [];
 
