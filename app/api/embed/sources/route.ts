@@ -11,8 +11,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Provide type=movie|tv|anime and an IMDb, TMDB, or anime ID." }, { status: 400 });
   }
 
-  const imdbId = (q.get("imdbId") || (/^tt\\d{5,12}$/i.test(rawId) ? rawId : "")).trim();
-  const tmdbId = (q.get("tmdbId") || (/^\\d{1,12}$/.test(rawId) ? rawId : "")).trim();
+  const imdbId = (q.get("imdbId") || (/^tt\d{5,12}$/i.test(rawId) ? rawId : "")).trim();
+  const tmdbId = (q.get("tmdbId") || (/^\d{1,12}$/.test(rawId) ? rawId : "")).trim();
   const animeId = (q.get("animeId") || (type === "anime" ? rawId : "")).trim();
   const seasonValue = Number(q.get("season") || 1);
   const episodeValue = Number(q.get("episode") || 1);
