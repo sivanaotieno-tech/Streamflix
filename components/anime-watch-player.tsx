@@ -18,7 +18,9 @@ export default function AnimeWatchPlayer({ id, title, episode, subUrl, dubUrl, p
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<any>(null);
   const resumeAt = useRef(0);
-  const [mode, setMode] = useState<"sub" | "dub">("sub");\n  const [resolvedSub, setResolvedSub] = useState("");\n  const [resolvedDub, setResolvedDub] = useState("");
+  const [mode, setMode] = useState<"sub" | "dub">("sub");
+  const [resolvedSub, setResolvedSub] = useState("");
+  const [resolvedDub, setResolvedDub] = useState("");
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -27,8 +29,8 @@ export default function AnimeWatchPlayer({ id, title, episode, subUrl, dubUrl, p
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [showControls, setShowControls] = useState(true);
-  const sub = validMediaUrl(subUrl);
-  const dub = validMediaUrl(dubUrl);
+  const sub = validMediaUrl(subUrl || resolvedSub);
+  const dub = validMediaUrl(dubUrl || resolvedDub);
   const activeUrl = mode === "dub" ? dub : sub;
 
   const attach = useCallback(async (url: string, position: number) => {
@@ -84,8 +86,35 @@ export default function AnimeWatchPlayer({ id, title, episode, subUrl, dubUrl, p
   }, []);
 
   useEffect(() => {
+    if (!activeUrl && id) {
+      let cancelled = false;
+      setBusy(true);
+      setError("");
+      const params = new URLSearchParams({ id, type: "anime", season: "1", episode: String(episode), audio: mode });
+      fetch("/api/playback?" + params.toString(), { cache: "no-store" })
+        .then(async response => {
+          const data = await response.json();
+          if (!response.ok || data.available !== true || typeof data.stream_url !== "string") {
+            throw new Error(data.error || "No authorised " + mode.toUpperCase() + " stream is registered for this episode.");
+          }
+          if (!cancelled) {
+            if (mode === "sub") setResolvedSub(data.stream_url);
+            else setResolvedDub(data.stream_url);
+          }
+        })
+        .catch(error => {
+          if (!cancelled) {
+            setBusy(false);
+            setError(error instanceof Error ? error.message : "Episode source unavailable.");
+          }
+        });
+      return () => { cancelled = true; };
+    }
     if (activeUrl) void attach(activeUrl, resumeAt.current);
-    else { setBusy(false); setError(mode === "dub" ? "A dubbed stream is not available for this episode." : "No authorised Sub stream URL was provided for this episode."); }
+    else {
+      setBusy(false);
+      setError(mode === "dub" ? "A dubbed stream is not available for this episode." : "No authorised Sub stream URL was provided for this episode.");
+    }
     return () => { hlsRef.current?.destroy(); hlsRef.current = null; };
   }, [activeUrl, attach, mode, id, episode]);
 
