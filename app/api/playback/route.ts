@@ -139,7 +139,7 @@ export async function GET(request: NextRequest) {
     season, episode, audio,
   });
   if (providerResult) return NextResponse.json(providerResult, { headers: { "Cache-Control": "no-store" } });
-  if (!item && title) {
+  if (!item && title && (p.get("type") || "movie").toLowerCase() === "movie") {
     const freeTitle = await resolvePublicDomainByTitle(title);
     if (freeTitle) return NextResponse.json(freeTitle, { headers: { "Cache-Control": "no-store" } });
   }
