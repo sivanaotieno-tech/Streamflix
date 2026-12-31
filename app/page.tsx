@@ -492,7 +492,7 @@ export default function Home(){
       setProfileError("This title is not available in the kids profile.");
       return;
     }
-    setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");setPlaybackError("");setDetailError("");
+    setSelected(m);setSeason("");setEpisode("");setPlaybackUrl("");setPlaybackFormat("");setPlaybackError("");setDetailError("");
     setPlayerContentId("");setResumeSeconds(0);setPendingDirectResume(0);setStartAt("");
   };
 
@@ -506,7 +506,6 @@ export default function Home(){
     setEpisode("");
     setPlaybackUrl("");
     setPlaybackFormat("");
-    setBingeApiId("");
     setPlaybackError("");
     setPlayerContentId("");
     setResumeSeconds(0);
