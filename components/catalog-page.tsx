@@ -45,7 +45,9 @@ export default function CatalogPage({ heading, scope }: { heading: string; scope
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(query.trim().length >= 2\n      ? "/api/stream/search?q=" + encodeURIComponent(query.trim()) + "&scope=" + encodeURIComponent(scope)\n      : "/api/search?popular=1&scope=" + scope + "&limit=60", {
+    fetch(query.trim().length >= 2
+      ? "/api/stream/search?q=" + encodeURIComponent(query.trim()) + "&scope=" + encodeURIComponent(scope)
+      : "/api/search?popular=1&scope=" + scope + "&limit=60", {
       signal: controller.signal,
     })
       .then(async (response) => {
@@ -70,9 +72,7 @@ export default function CatalogPage({ heading, scope }: { heading: string; scope
     return () => controller.abort();
   }, [scope, query]);
 
-  const filtered = items.filter((item) =>
-    String(item.title || item.name || "").toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const filtered = items;
 
   return (
     <main className="min-h-screen px-4 pb-16 pt-8 text-white md:px-12">
