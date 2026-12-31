@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Props = { title: string; episode: number; subUrl?: string; dubUrl?: string; poster?: string };
+type Props = { id: string; title: string; episode: number; subUrl?: string; dubUrl?: string; poster?: string };
 
 function validMediaUrl(value?: string) {
   if (!value) return "";
@@ -14,11 +14,11 @@ function validMediaUrl(value?: string) {
   } catch { return ""; }
 }
 
-export default function AnimeWatchPlayer({ title, episode, subUrl, dubUrl, poster }: Props) {
+export default function AnimeWatchPlayer({ id, title, episode, subUrl, dubUrl, poster }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<any>(null);
   const resumeAt = useRef(0);
-  const [mode, setMode] = useState<"sub" | "dub">("sub");
+  const [mode, setMode] = useState<"sub" | "dub">("sub");\n  const [resolvedSub, setResolvedSub] = useState("");\n  const [resolvedDub, setResolvedDub] = useState("");
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -87,7 +87,7 @@ export default function AnimeWatchPlayer({ title, episode, subUrl, dubUrl, poste
     if (activeUrl) void attach(activeUrl, resumeAt.current);
     else { setBusy(false); setError(mode === "dub" ? "A dubbed stream is not available for this episode." : "No authorised Sub stream URL was provided for this episode."); }
     return () => { hlsRef.current?.destroy(); hlsRef.current = null; };
-  }, [activeUrl, attach, mode]);
+  }, [activeUrl, attach, mode, id, episode]);
 
   useEffect(() => {
     const video = videoRef.current;
