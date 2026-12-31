@@ -15,6 +15,14 @@ export type CatalogTitle = {
   source: string;
   poster: string | null;
   imdbId?: string;
+  distribution_authorized?: boolean;
+  rights_status?: "owned" | "licensed" | "public_domain";
+  rights_reference?: string;
+  video_url?: string;
+  video_format?: "mp4" | "hls";
+  subtitles?: Array<{ src: string; label: string; language?: string; default?: boolean }>;
+  seasons?: Array<{ season: number; episodes: Array<{ episode: number; title: string }> }>;
+  episodes?: Array<{ season?: number; episode: number; title?: string; audio?: "sub" | "dub"; distribution_authorized?: boolean; rights_status?: "owned" | "licensed" | "public_domain"; rights_reference?: string; video_url?: string; video_format?: "mp4" | "hls"; subtitles?: Array<{ src: string; label: string; language?: string; default?: boolean }> }>;
 };
 
 const handCuratedCatalog: CatalogTitle[] = [
