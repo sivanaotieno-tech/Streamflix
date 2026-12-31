@@ -55,12 +55,28 @@ export async function GET() {
       imageSource: "https://wallpapers.com/dr-doom-png",
       enabled: true
     },
-    providers: providers.map(provider => ({
-      ...provider,
-      enabled: false,
-      status: "awaiting-authorised-source-adapter",
-      note: "Provider identity is registered. Live resolution is disabled until an authorised source endpoint and distribution rights are configured."
-    })),
+    providers: providers.map(provider => {
+      const envName = ({
+        stark: "STREAMIVIO_STARK_RESOLVER_URL",
+        shield: "STREAMIVIO_SHIELD_RESOLVER_URL",
+        wakanda: "STREAMIVIO_WAKANDA_RESOLVER_URL",
+        quantum: "STREAMIVIO_QUANTUM_RESOLVER_URL",
+      } as Record<string, string>)[provider.id];
+      const endpoint = envName ? process.env[envName]?.trim() : "";
+      let configured = false;
+      try {
+        const parsed = endpoint ? new URL(endpoint) : null;
+        configured = !!parsed && parsed.protocol === "https:" && !parsed.username && !parsed.password;
+      } catch {}
+      return {
+        ...provider,
+        enabled: configured,
+        status: configured ? "configured-rights-check-required" : "awaiting-authorised-source-adapter",
+        note: configured
+          ? "Resolver configured. Each response must include explicit distribution_authorized, rights_status, rights_reference, stream_url and MP4/HLS format."
+          : "Set the provider resolver URL only for an authorised source implementing GET /resolve. No scraper or stream bypass is enabled.",
+      };
+    }),
     fallback_order: providers.map(provider => provider.id)
   }, { headers: { "Cache-Control": "no-store" } });
 }
