@@ -605,7 +605,8 @@ export default function Home(){
       if(year.trim())params.set("year",year.trim());
       if(ageRating)params.set("age_rating",ageRating);
       if(sort)params.set("sort",sort);
-      const response=await fetch(`/api/search?${params}`,{signal:controller.signal,cache:"no-store"});
+      const endpoint=["all","movies","tv","anime"].includes(category)?"/api/stream/search?"+new URLSearchParams({q:query.trim(),scope:category}):`/api/search?${params}`;
+      const response=await fetch(endpoint,{signal:controller.signal,cache:"no-store"});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||"Search failed");
       const found=Array.isArray(data.results)?data.results:[];
