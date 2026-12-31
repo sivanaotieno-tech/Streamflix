@@ -4,10 +4,10 @@ import { catalog } from "@/app/data/catalog";
 export const runtime = "nodejs";
 export const revalidate = 120;
 
-const clean = (v: unknown) => String(v ?? "").replace(/\\s+/g, " ").trim();
-const fold = (v: unknown) => clean(v).normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+const clean = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
+const fold = (v: unknown) => clean(v).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const typeFor = (v: string) => ["tv", "series", "tvshow", "tv show"].includes(v.toLowerCase()) ? "tv" : v.toLowerCase();
-const API_BASE = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-api.vercel.app").replace(/\\/+$/, "");
+const API_BASE = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-api.vercel.app").replace(/\/+$/, "");
 
 async function backendSearch(query: string, kind: string) {
   try {
@@ -42,7 +42,7 @@ async function animeSearch(query: string) {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        query: `query ($search: String) { Page(page: 1, perPage: 30) { media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { id idMal format episodes seasonYear averageScore status genres title { romaji english native } coverImage { large } description(asHtml: false) } } }`,
+        query: \`query ($search: String) { Page(page: 1, perPage: 30) { media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { id idMal format episodes seasonYear averageScore status genres title { romaji english native } coverImage { large } description(asHtml: false) } } }\`,
         variables: { search: query },
       }),
       cache: "no-store",
@@ -51,7 +51,7 @@ async function animeSearch(query: string) {
     if (!response.ok) return [];
     const payload = await response.json();
     return (payload?.data?.Page?.media || []).map((item: any) => ({
-      id: `anilist-${item.id}`, anilistId: item.id, malId: item.idMal || null,
+      id: \`anilist-\${item.id}\`, anilistId: item.id, malId: item.idMal || null,
       title: item.title?.english || item.title?.romaji || item.title?.native || "Untitled anime",
       alternate_titles: [item.title?.romaji, item.title?.english, item.title?.native].filter(Boolean),
       year: item.seasonYear ? String(item.seasonYear) : "",
@@ -76,7 +76,7 @@ async function publicDomainSearch(query: string) {
     return (Array.isArray(payload?.results) ? payload.results : []).map((row: any) => ({
       ...row, id: row.id, title: row.title || row.id, type: "movie",
       poster: null, source: "Internet Archive · CC0/Public Domain candidate",
-      playback_available: false, playback_endpoint: row.playback_endpoint || `/open/playback/${encodeURIComponent(row.id)}`,
+      playback_available: false, playback_endpoint: row.playback_endpoint || \`/open/playback/\${encodeURIComponent(row.id)}\`,
     }));
   } catch {
     return [];
@@ -88,20 +88,29 @@ export async function GET(request: NextRequest) {
   const q = clean(params.get("q"));
   const scope = clean(params.get("type") || params.get("scope") || "all").toLowerCase();
   if (q.length < 2 || q.length > 100) return NextResponse.json({ error: "Enter a title with 2–100 characters." }, { status: 400 });
-  const allowed = new Set(["all", "movie", "movies", "tv", "series", "anime"]);
-  if (!allowed.has(scope)) return NextResponse.json({ error: "Unsupported media category." }, { status: 400 });
-  const normalizedScope = scope === "movies" ? "movie" : scope === "series" ? "tv" : scope;
+
+  const aliases: Record<string, string> = {
+    movies: "movie", series: "tv", documentaries: "documentary",
+  };
+  const normalizedScope = aliases[scope] || scope;
+  const allowed = new Set(["all", "movie", "tv", "anime", "documentary", "kids", "reality", "games"]);
+  if (!allowed.has(normalizedScope)) return NextResponse.json({ error: "Unsupported media category." }, { status: 400 });
+
   const local = catalog
-    .filter((item) => normalizedScope === "all" || typeFor(item.type) === normalizedScope || (normalizedScope === "tv" && item.type === "documentary"))
-    .filter((item) => fold(item.title).includes(fold(q)) || fold(item.overview).includes(fold(q)) || (item.alternate_titles || []).some((name) => fold(name).includes(fold(q))))
+    .filter((item) => normalizedScope === "all" || typeFor(item.type) === normalizedScope ||
+      (normalizedScope === "tv" && item.type === "documentary"))
+    .filter((item) => fold(item.title).includes(fold(q)) || fold(item.overview).includes(fold(q)) ||
+      (item.alternate_titles || []).some((name) => fold(name).includes(fold(q))))
     .map((item) => ({ ...item, imdbId: item.imdbId || null, source: "Streamivio catalogue", playback_available: false }));
 
   const kinds = normalizedScope === "movie" ? ["movie"] :
     normalizedScope === "tv" ? ["series"] :
+    normalizedScope === "documentary" ? ["documentary"] :
     normalizedScope === "anime" ? ["anime"] :
     normalizedScope === "all" ? ["movie", "series"] : [];
+
   const [metadataGroups, animeRows, freeRows] = await Promise.all([
-    Promise.all(kinds.map(kind => backendSearch(q, kind))),
+    Promise.all(kinds.filter(kind => kind !== "anime").map(kind => backendSearch(q, kind))),
     normalizedScope === "anime" || normalizedScope === "all" ? animeSearch(q) : Promise.resolve([]),
     normalizedScope === "movie" || normalizedScope === "all" ? publicDomainSearch(q) : Promise.resolve([]),
   ]);
@@ -110,11 +119,10 @@ export async function GET(request: NextRequest) {
     const key = String(item.imdbId || item.imdb_id || item.anilistId || item.wikidata_id || item.id || fold(item.title));
     return all.findIndex(candidate => String(candidate.imdbId || candidate.imdb_id || candidate.anilistId || candidate.wikidata_id || candidate.id || fold(candidate.title)) === key) === index;
   });
+
   return NextResponse.json({
     query: q, results: merged.slice(0, 60), total: merged.length,
     sources: [...new Set(["Streamivio catalogue", ...remote.map((item: any) => item.source).filter(Boolean)])],
     playback_note: "Metadata search and playback are separate. Free playback candidates are rechecked for their licence when resolved; commercial titles need an authorised media asset.",
-  }, {
-    headers: { "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300" },
-  });
+  }, { headers: { "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300" } });
 }
