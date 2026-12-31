@@ -9,7 +9,6 @@ import {ACTIVE_PROFILE_KEY,DEFAULT_PROFILE,FAMILY_PROFILES_KEY,hashParentPin,isK
 import {OpeningScreen} from "@/components/opening-screen";
 import {CatalogPosterImage} from "@/components/catalog-poster-image";
 import {CastMemberGallery, type CastMember} from "@/components/title-cast-section";
-import BingePlayer from "@/components/BingePlayer";
 
 type Item={
   id:string|number;
@@ -67,13 +66,6 @@ type ContinueWatchingEntry={item:Item;seconds:number;duration:number;updatedAt:n
 type SkipRange={start:number;end:number};
 type EpisodeSkipPoints={intro?:SkipRange;credits?:SkipRange};
 const skipPointsKeyFor=(id:string,season:string,episode:string)=>"streamivio:skip-points:"+[id,season||"0",episode||"0"].join(":").toLowerCase();
-const isUpcomingMovie=(item:Item|null,details:any)=>{ 
-  if(!item||isTvItem(item)||isGameItem(item))return false;
-  const raw=details?.releaseDate||details?.release_date||details?.premiereDate||details?.premiere||item.releaseDate||item.release_date;
-  if(raw){const parsed=Date.parse(String(raw));if(Number.isFinite(parsed))return parsed>Date.now();}
-  const year=Number(String(details?.year||item.year||"").slice(0,4));
-  return Number.isInteger(year)&&year>new Date().getFullYear();
-};
 const formatSeconds=(value:number)=>{
   const total=Math.max(0,Math.floor(Number.isFinite(value)?value:0));
   return Math.floor(total/60)+":"+String(total%60).padStart(2,"0");
@@ -167,7 +159,6 @@ export default function Home(){
   const[detailError,setDetailError]=useState("");
   const[playbackUrl,setPlaybackUrl]=useState("");
   const[playbackFormat,setPlaybackFormat]=useState("");
-  const[bingeApiId,setBingeApiId]=useState("");
   const[playbackLoading,setPlaybackLoading]=useState(false);
   const[playbackError,setPlaybackError]=useState("");
   const[season,setSeason]=useState("");
@@ -181,21 +172,6 @@ export default function Home(){
   const directVideoRef=useRef<HTMLVideoElement|null>(null);
   const lastAutoSkipRef=useRef<string>("");
   const[pendingDirectResume,setPendingDirectResume]=useState(0);
-
-  // Give BingeAPI a chance first, then use the configured Vidsrc fallback for upcoming titles.
-  useEffect(()=>{
-    if(!isUpcomingMovie(selected,titleDetails))return;
-    if(playbackFormat==="bingeapi"){
-      const timer=window.setTimeout(()=>{
-        if(!bingeApiId.toLowerCase().startsWith("tt"))return;
-        const tv=isTvItem(selected);
-        const episodePath=tv?"/"+Math.max(1,Number(season)||1)+"/"+Math.max(1,Number(episode)||1):"";
-        setPlaybackUrl("https://vidsrc.sh/embed/"+(tv?"tv":"movie")+"/"+encodeURIComponent(bingeApiId)+episodePath);
-        setPlaybackFormat("embed");
-      },20000);
-      return()=>window.clearTimeout(timer);
-    }
-  },[playbackFormat,selected,titleDetails,playbackUrl,bingeApiId,season,episode]);
 
   // Chrome/Edge/Firefox need Media Source Extensions via hls.js for HLS streams.
   // Native HLS remains preferred where the browser supports it (for example Safari).
@@ -581,68 +557,36 @@ export default function Home(){
     return()=>controller.abort();
   },[selected]);
 
-  const startPlayback=async(resumeOverride?:number, itemOverride?:Item)=>{
+  const startPlayback=async(resumeOverride?:number,itemOverride?:Item)=>{
     const target=itemOverride||selected;
     if(!target)return;
-    if(kidsMode&&!isKidsSafe(target)){
-      setPlaybackError("This title is not available in the kids profile.");
-      return;
-    }
-    if(isGameItem(target)){
-      setPlaybackError("Games are listed for discovery, not streamed in Streamivio. Use the official game page above for platform and purchase information.");
-      return;
-    }
-    setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");setPlaybackFormat("");setBingeApiId("");
-    const kind:"movie"|"tv"=isTvItem(target)?"tv":"movie";
+    if(kidsMode&&!isKidsSafe(target)){setPlaybackError("This title is not available in the kids profile.");return;}
+    if(isGameItem(target)){setPlaybackError("Games are listed for discovery, not streamed in Streamivio. Use the official game page above for platform and purchase information.");return;}
+    setPlaybackLoading(true);setPlaybackError("");setPlaybackUrl("");setPlaybackFormat("");
     const resolvedImdbId=String(target.imdbId||target.imdb_id||target.imdbID||titleDetails?.imdbId||titleDetails?.imdb_id||titleDetails?.imdbID||"");
-    const resolvedTmdbId=String(target.tmdbId||target.tmdb_id||titleDetails?.tmdbId||titleDetails?.tmdb_id||"");
+    const mediaType=String(target.type||target.media_type||"").toLowerCase();
+    const kind=mediaType==="anime"?"anime":isTvItem(target)?"tv":"movie";
     try{
-      // Prefer authorized catalog URLs; otherwise ask the server to resolve a known title ID.
-      const playbackParams=new URLSearchParams({id:String(target.id),title:String(target.title||target.name||""),type:String(target.type||target.media_type||(isGameItem(target)?"game":"movie")),imdb_id:resolvedImdbId,tmdb_id:resolvedTmdbId});
-      if(kind==="tv"&&season.trim()&&episode.trim()){playbackParams.set("season",season);playbackParams.set("episode",episode);}
-      if(startAt.trim())playbackParams.set("startAt",startAt.trim());
-      const response=await fetch("/api/playback?"+playbackParams.toString(),{cache:"no-store"});
+      const params=new URLSearchParams({id:String(target.id),title:String(target.title||target.name||""),type:kind});
+      if(resolvedImdbId)params.set("imdb_id",resolvedImdbId);
+      if(kind!=="movie"){params.set("season",String(Math.max(1,Number(season)||1)));params.set("episode",String(Math.max(1,Number(episode)||1)));}
+      if(kind==="anime")params.set("audio","sub");
+      const response=await fetch("/api/playback?"+params.toString(),{cache:"no-store"});
       const data=await response.json().catch(()=>({}));
-      if(response.ok&&data.available&&data.provider==="bingeapi"&&data.format==="bingeapi"){
-        const approvedId=String(data.content_id||resolvedImdbId);
-        if(!/^tt\d{5,12}$/i.test(approvedId))throw new Error("BingeAPI needs a valid IMDb ID for this title.");
-        setBingeApiId(approvedId);
-        setPlayerContentId("");
-        setPlaybackUrl("bingeapi");
-        setPlaybackFormat("bingeapi");
-        return;
-      }
-      if(response.ok&&data.available&&data.format==="embed"&&typeof data.player_url==="string"){
-        setPlayerContentId("");
-        setPlaybackUrl(data.player_url);
-        setPlaybackFormat("embed");
-        return;
-      }
-      if(response.ok&&data.available&&(typeof data.stream_url==="string"||typeof data.player_url==="string")){
-        const directProgressId=String(resolvedImdbId||target.id);
-        let initialStart=resumeOverride!==undefined?resumeOverride:(startAt.trim()?Number(startAt):0);
-        if(!initialStart){
-          try{initialStart=Number(localStorage.getItem(progressKeyFor(directProgressId,activeProfile.id))||0);}catch(error){
-            console.error("Saved playback position could not be read",error);
-            setProgressError("Saved playback position could not be read from this browser.");
-          }
-        }
-        setPlayerContentId(directProgressId);
-        setPendingDirectResume(Number.isFinite(initialStart)&&initialStart>0?initialStart:0);
-        if(data.format!=="mp4"&&data.format!=="hls")throw new Error("The configured media source must be MP4 or HLS.");
-        saveContinueEntry(target,Number.isFinite(initialStart)?initialStart:0,0);
-        lastProgressUpdateRef.current[directProgressId]=Number.isFinite(initialStart)?initialStart:0;
-        setPlaybackUrl(data.stream_url);setPlaybackFormat(data.format);return;
-      }
-      if(!response.ok||!data.available){
-        throw new Error(data.message||data.error||"No authorised playback provider is configured for this title.");
-      }
-      throw new Error("The playback resolver returned an unsupported response. Please try again.");
-    }catch(error){
-      setPlaybackError(error instanceof Error?error.message:"Playback is unavailable right now.");
-    }finally{
-      setPlaybackLoading(false);
-    }
+      if(!response.ok||data.available!==true)throw new Error(data.error||"No authorised MP4/M3U8 source is registered for this title or episode.");
+      if(data.format!=="mp4"&&data.format!=="hls")throw new Error("Only authorised MP4 and HLS playback sources are supported.");
+      if(typeof data.stream_url!=="string"||!data.stream_url.startsWith("https://"))throw new Error("The playback service returned an invalid media URL.");
+      const directProgressId=String(resolvedImdbId||target.id);
+      let initialStart=resumeOverride!==undefined?resumeOverride:0;
+      if(!initialStart){try{initialStart=Number(localStorage.getItem(progressKeyFor(directProgressId,activeProfile.id))||0);}catch(error){console.error("Saved playback position could not be read",error);setProgressError("Saved playback position could not be read from this browser.");}}
+      setPlayerContentId(directProgressId);
+      setPendingDirectResume(Number.isFinite(initialStart)&&initialStart>0?initialStart:0);
+      setResumeSeconds(Number.isFinite(initialStart)?initialStart:0);
+      saveContinueEntry(target,Number.isFinite(initialStart)?initialStart:0,0);
+      lastProgressUpdateRef.current[directProgressId]=Number.isFinite(initialStart)?initialStart:0;
+      setPlaybackUrl(data.stream_url);setPlaybackFormat(data.format);
+    }catch(error){setPlaybackError(error instanceof Error?error.message:"Playback is unavailable right now.");}
+    finally{setPlaybackLoading(false);}
   };
 
   const runSearch=async(query:string,category:string,country=searchCountry,year=searchYear,ageRating=searchAgeRating,sort=searchSort)=>{
@@ -1040,22 +984,7 @@ export default function Home(){
         <button type="button" onClick={()=>{setPlaybackUrl("");setPlaybackError("");}} className="ml-4 flex shrink-0 items-center gap-2 rounded bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20"><X className="h-4 w-4"/>Back to details</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
-        {playbackFormat==="bingeapi"?<div className="h-full w-full overflow-y-auto p-2 sm:p-4"><BingePlayer title={String(selected.title||selected.name||"Now playing")} id={bingeApiId} kind={isTvItem(selected)?"tv":"movie"} playbackEnabled={Boolean(bingeApiId)} kidsAllowed={isKidsSafe(selected)} season={Math.max(1,Number(season)||1)} episode={Math.max(1,Number(episode)||1)} onFallback={async()=>{
-          const tmdb=String(selected.tmdbId||selected.tmdb_id||titleDetails?.tmdbId||titleDetails?.tmdb_id||"");
-          const params=new URLSearchParams({id:String(selected.id||bingeApiId),title:String(selected.title||selected.name||""),type:String(selected.type||selected.media_type||(isTvItem(selected)?"tv":"movie")),imdb_id:bingeApiId,tmdb_id:tmdb});
-          if(isTvItem(selected)){params.set("season",String(Math.max(1,Number(season)||1)));params.set("episode",String(Math.max(1,Number(episode)||1)));}
-          for(const provider of ["vixsrc","vidsrc","embedo"]){
-            try{
-              params.set("provider",provider);
-              const response=await fetch("/api/playback?"+params.toString(),{cache:"no-store"});
-              const data=await response.json().catch(()=>({}));
-              if(response.ok&&data.available&&typeof data.player_url==="string"&&new URL(data.player_url).hostname===(provider==="vixsrc"?"vixsrc.to":provider==="vidsrc"?"vidsrc.sh":"embedo.cc")){
-                setPlaybackUrl(data.player_url);setPlaybackFormat("embed");setPlaybackError("");return;
-              }
-            }catch(error){console.error("Streamivio playback fallback failed:",provider,error);}
-          }
-          setPlaybackError("BingeAPI and the available fallback players could not be opened for this title.");
-        }}/></div>: playbackFormat==="embed"?<iframe title={String(selected.title||selected.name||"Video player")} src={playbackUrl} className="h-full w-full border-0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div> :<p className="p-6 text-sm text-amber-200">Unsupported playback format. Configure an authorised MP4 or HLS source.</p>}
+        {(playbackFormat==="mp4"||playbackFormat==="hls")?(playbackFormat==="mp4"||playbackFormat==="hls")?<div className="relative flex h-full w-full items-center justify-center"><video ref={directVideoRef} key={playbackUrl} controls autoPlay playsInline className="h-full w-full object-contain" src={playbackUrl} onLoadedMetadata={e=>{const video=e.currentTarget;if(pendingDirectResume>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(pendingDirectResume,Math.max(0,video.duration-1));}} onTimeUpdate={e=>{if(!playerContentId)return;const video=e.currentTarget;const seconds=Number.isFinite(video.currentTime)?Math.floor(video.currentTime):0;setResumeSeconds(seconds);const duration=video.duration;let segment: "intro"|"credits"|null=null;const intro=episodeSkipPoints.intro;const credits=episodeSkipPoints.credits;if(isOnePieceTitle){if(intro&&intro.end>intro.start&&seconds>=intro.start&&seconds<intro.end)segment="intro";else if(credits&&credits.end>credits.start&&seconds>=credits.start&&seconds<credits.end)segment="credits";}setSkipNotice(segment);if(autoSkip&&segment&&lastAutoSkipRef.current!==segment+":"+playerContentId){const range=segment==="intro"?intro:credits;if(range){video.currentTime=range.end;lastAutoSkipRef.current=segment+":"+playerContentId;setSkipNotice(null);}}try{localStorage.setItem(progressKeyFor(playerContentId),String(seconds));}catch{}}} onEnded={()=>{if(playerContentId){try{localStorage.removeItem(progressKeyFor(playerContentId));}catch{}setResumeSeconds(0);setPendingDirectResume(0);}setSkipNotice(null);lastAutoSkipRef.current="";}}>Your browser cannot play this video format.</video>{skipNotice&&<button type="button" onClick={()=>{const video=directVideoRef.current;const range=skipNotice==="intro"?episodeSkipPoints.intro:episodeSkipPoints.credits;if(video&&range)video.currentTime=range.end;setSkipNotice(null);}} className="absolute bottom-24 right-6 rounded-md border border-white/30 bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-white hover:text-black">Skip {skipNotice==="intro"?"Intro":"Credits"} <span className="ml-2 text-xs opacity-70">↗</span></button>}</div> :<p className="p-6 text-sm text-amber-200">Unsupported playback format. Configure an authorised MP4 or HLS source.</p>}
       </div>
       {isOnePieceTitle?<div className="shrink-0 border-t border-white/10 bg-[#111] px-3 py-3 sm:px-5"><div className="mb-2 flex flex-wrap items-center justify-center gap-2"><span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">One Piece episode skip markers</span><button type="button" onClick={()=>setEpisodeSkipPoint("intro","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro start</button><button type="button" onClick={()=>setEpisodeSkipPoint("intro","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Intro end</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","start")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits start</button><button type="button" onClick={()=>setEpisodeSkipPoint("credits","end")} className="rounded border border-white/15 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:bg-white/10">Credits end</button></div><p className="text-center text-[10px] text-zinc-500">Set markers while the One Piece episode is playing. Saved per episode on this device.</p></div>:<div className="shrink-0 border-t border-white/10 bg-[#111] px-4 py-2 text-center text-[11px] text-zinc-500">Playback controls are available for this title.</div>}
     </div>}
@@ -1087,7 +1016,7 @@ export default function Home(){
       </div></div></div>
       {detailCastMembers.length>0&&<div className="title-detail-cast mt-7 border-t border-white/10 pt-6"><div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-lg font-bold text-white">Cast & crew</h3><span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">{detailCastMembers.length} credits</span></div><CastMemberGallery members={detailCastMembers}/></div>}
       {detailError&&<p role="status" className="mt-4 text-sm text-amber-300">{detailError}</p>}
-      <p className="mt-4 text-xs text-zinc-500">Playback uses BingeAPI or Vidsrc embeds, with authorised Streamivio MP4/HLS sources used when configured.</p>
+      <p className="mt-4 text-xs text-zinc-500">Playback uses authorised Streamivio MP4/HLS sources configured in the catalogue.</p>
       {resumeSeconds>0&&<div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 px-3 py-2 text-xs text-zinc-300">
         <span>Saved playback position: {formatSeconds(resumeSeconds)}</span>
         <button type="button" onClick={()=>void startPlayback(resumeSeconds)} disabled={playbackLoading} className="rounded bg-zinc-700 px-3 py-1.5 font-semibold disabled:opacity-50">Resume</button>
