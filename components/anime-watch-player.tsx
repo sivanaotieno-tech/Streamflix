@@ -131,7 +131,7 @@ export default function AnimeWatchPlayer({ id, title, episode, subUrl, dubUrl, p
   }, []);
 
   const switchMode = (next: "sub" | "dub") => {
-    if (next === mode || (next === "dub" && !dub)) return;
+    if (next === mode) return;
     resumeAt.current = videoRef.current?.currentTime || current;
     setMode(next);
   };
@@ -153,7 +153,7 @@ export default function AnimeWatchPlayer({ id, title, episode, subUrl, dubUrl, p
               <div><p className="text-[10px] font-bold uppercase tracking-[.32em] text-violet-300">Now watching · Streamivio original player</p><h1 className="mt-2 text-2xl font-black tracking-tight md:text-3xl">{title}</h1><p className="mt-1 text-sm text-white/45">Episode {episode} <span className="px-2 text-white/20">/</span> {mode === "sub" ? "Japanese audio · Subtitles" : "English audio · Dub"}</p></div>
               <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[.04] p-1">
                 <button onClick={() => switchMode("sub")} aria-pressed={mode === "sub"} className={"rounded-lg px-4 py-2 text-xs font-bold transition " + (mode === "sub" ? "bg-violet-500 text-white shadow-lg shadow-violet-500/20" : "text-white/50 hover:text-white")}>SUB</button>
-                {dub && <button onClick={() => switchMode("dub")} aria-pressed={mode === "dub"} className={"rounded-lg px-4 py-2 text-xs font-bold transition " + (mode === "dub" ? "bg-violet-500 text-white shadow-lg shadow-violet-500/20" : "text-white/50 hover:text-white")}>DUB</button>}
+                {(dub || id) && <button onClick={() => switchMode("dub")} aria-pressed={mode === "dub"} className={"rounded-lg px-4 py-2 text-xs font-bold transition " + (mode === "dub" ? "bg-violet-500 text-white shadow-lg shadow-violet-500/20" : "text-white/50 hover:text-white")}>DUB</button>}
               </div>
             </div>
             <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-black shadow-[0_25px_90px_rgba(0,0,0,.55)]" onMouseEnter={() => setShowControls(true)} onMouseLeave={() => setShowControls(false)}>
