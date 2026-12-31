@@ -83,7 +83,7 @@ async function resolveConfiguredProvider(input: {
 
 async function resolvePublicDomainByTitle(title: string) {
   if (!title || title.length < 2) return null;
-  const base = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-api.vercel.app").replace(/\/+$/, "");
+  const base = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-oxem0ygwl-sivanaotieno-techs-projects.vercel.app").replace(/\/+$/, "");
   try {
     const searchUrl = new URL("/open/playback/search", base);
     searchUrl.searchParams.set("q", title);
@@ -151,7 +151,7 @@ export async function GET(request: NextRequest) {
     // Search results from the open catalogue can resolve only through its
     // server-side licence recheck (Internet Archive CC0/Public Domain allowlist).
     if (/^[A-Za-z0-9._-]{1,100}$/.test(id)) {
-      const base = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-api.vercel.app").replace(/\/+$/, "");
+      const base = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-oxem0ygwl-sivanaotieno-techs-projects.vercel.app").replace(/\/+$/, "");
       try {
         const response = await fetch(new URL(`/open/playback/${encodeURIComponent(id)}`, base), {
           cache: "no-store", signal: AbortSignal.timeout(12000),
