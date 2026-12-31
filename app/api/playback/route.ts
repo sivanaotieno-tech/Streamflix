@@ -81,6 +81,46 @@ async function resolveConfiguredProvider(input: {
   return null;
 }
 
+async function resolvePublicDomainByTitle(title: string) {
+  if (!title || title.length < 2) return null;
+  const base = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-api.vercel.app").replace(/\/+$/, "");
+  try {
+    const searchUrl = new URL("/open/playback/search", base);
+    searchUrl.searchParams.set("q", title);
+    searchUrl.searchParams.set("limit", "12");
+    const searchResponse = await fetch(searchUrl, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!searchResponse.ok) return null;
+    const searchPayload = await searchResponse.json();
+    const rows = Array.isArray(searchPayload?.results) ? searchPayload.results : [];
+    const normalise = (value: unknown) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const wanted = normalise(title);
+    const candidate = rows.find((row: any) => normalise(row.title) === wanted) ||
+      rows.find((row: any) => normalise(row.title).startsWith(wanted) || wanted.startsWith(normalise(row.title)));
+    if (!candidate?.id || !/^[A-Za-z0-9._-]{1,100}$/.test(String(candidate.id))) return null;
+    const playbackUrl = new URL("/open/playback/" + encodeURIComponent(String(candidate.id)), base);
+    const playbackResponse = await fetch(playbackUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+    const media = await playbackResponse.json();
+    if (!playbackResponse.ok || media?.available !== true || !isHttps(media.stream_url) ||
+        typeof media.rights_reference !== "string" || !media.rights_reference.trim()) return null;
+    return {
+      available: true,
+      playback_verified: true,
+      format: "mp4",
+      stream_url: media.stream_url,
+      player_url: media.embed_url || null,
+      title: media.title || candidate.title || title,
+      source: "DOOM · Public Domain Cinema",
+      engine: "DOOM",
+      rights_status: "public_domain",
+      rights_reference: media.rights_reference,
+      subtitles: [],
+      notice: media.notice,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams;
   const id = (p.get("id") || "").trim();
@@ -99,6 +139,14 @@ export async function GET(request: NextRequest) {
     season, episode, audio,
   });
   if (providerResult) return NextResponse.json(providerResult, { headers: { "Cache-Control": "no-store" } });
+  if (!item && !/^([A-Za-z0-9._-]{1,100})$/.test(id) && title) {
+    const freeTitle = await resolvePublicDomainByTitle(title);
+    if (freeTitle) return NextResponse.json(freeTitle, { headers: { "Cache-Control": "no-store" } });
+  }
+  if (item && !item.distribution_authorized && (item.type === "movie" || !item.type)) {
+    const freeTitle = await resolvePublicDomainByTitle(item.title);
+    if (freeTitle) return NextResponse.json(freeTitle, { headers: { "Cache-Control": "no-store" } });
+  }
   if (!item) {
     // Search results from the open catalogue can resolve only through its
     // server-side licence recheck (Internet Archive CC0/Public Domain allowlist).
