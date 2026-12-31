@@ -10,6 +10,77 @@ const isHttps = (value: unknown): value is string => {
   try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; }
 };
 
+const PROVIDER_ADAPTERS = [
+  { id: "stark", name: "Stark", env: "STREAMIVIO_STARK_RESOLVER_URL" },
+  { id: "shield", name: "S.H.I.E.L.D.", env: "STREAMIVIO_SHIELD_RESOLVER_URL" },
+  { id: "wakanda", name: "Wakanda", env: "STREAMIVIO_WAKANDA_RESOLVER_URL" },
+  { id: "quantum", name: "Quantum", env: "STREAMIVIO_QUANTUM_RESOLVER_URL" },
+] as const;
+
+async function resolveConfiguredProvider(input: {
+  id: string; imdbId: string; title: string; kind: string;
+  season: number; episode: number; audio: string;
+}) {
+  for (const provider of PROVIDER_ADAPTERS) {
+    const endpoint = process.env[provider.env]?.trim();
+    if (!endpoint) continue;
+    let base: URL;
+    try {
+      base = new URL(endpoint);
+      if (base.protocol !== "https:" || base.username || base.password) continue;
+    } catch { continue; }
+
+    try {
+      const url = new URL("/resolve", base);
+      if (input.imdbId) url.searchParams.set("imdb_id", input.imdbId);
+      url.searchParams.set("id", input.id);
+      url.searchParams.set("title", input.title);
+      url.searchParams.set("type", input.kind);
+      url.searchParams.set("season", String(input.season));
+      url.searchParams.set("episode", String(input.episode));
+      url.searchParams.set("audio", input.audio);
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(9000),
+      });
+      if (!response.ok) continue;
+      const payload = await response.json();
+      const data = payload?.data && typeof payload.data === "object" ? payload.data : payload;
+      const rights = String(data?.rights_status || "").toLowerCase();
+      if (data?.distribution_authorized !== true ||
+          !RIGHTS.has(rights) ||
+          typeof data?.rights_reference !== "string" ||
+          !data.rights_reference.trim() ||
+          !isHttps(data?.stream_url)) continue;
+      const streamUrl = new URL(data.stream_url);
+      const path = streamUrl.pathname.toLowerCase();
+      const format = data.format === "hls" || path.endsWith(".m3u8") ? "hls" :
+        data.format === "mp4" || path.endsWith(".mp4") ? "mp4" : null;
+      if (!format) continue;
+      return {
+        available: true,
+        playback_verified: false,
+        format,
+        stream_url: streamUrl.toString(),
+        title: data.title || input.title,
+        season: input.season,
+        episode: input.episode,
+        audio: input.audio,
+        source: provider.name,
+        provider_id: provider.id,
+        engine: "DOOM",
+        rights_status: rights,
+        rights_reference: data.rights_reference,
+        subtitles: Array.isArray(data.subtitles) ? data.subtitles : [],
+      };
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams;
   const id = (p.get("id") || "").trim();
@@ -20,6 +91,14 @@ export async function GET(request: NextRequest) {
   const audio = (p.get("audio") || "sub").toLowerCase() === "dub" ? "dub" : "sub";
   const item = catalog.find((entry) => entry.id === id || entry.imdbId === id ||
     (!!imdbId && entry.imdbId === imdbId) || (!!title && entry.title.toLowerCase() === title));
+  const providerResult = await resolveConfiguredProvider({
+    id,
+    imdbId: imdbId || (/^tt\d{5,12}$/.test(id) ? id : ""),
+    title: title || item?.title || id,
+    kind: (p.get("type") || item?.type || "movie").toLowerCase(),
+    season, episode, audio,
+  });
+  if (providerResult) return NextResponse.json(providerResult, { headers: { "Cache-Control": "no-store" } });
   if (!item) {
     // Search results from the open catalogue can resolve only through its
     // server-side licence recheck (Internet Archive CC0/Public Domain allowlist).
