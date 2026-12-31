@@ -26,6 +26,22 @@ export function TitleDetailPlayer({ id, title, kind, imdbId, mediaType, ageRatin
  if(kidsProfile&&!kidsAllowed)return <p role="alert" className="mt-8 rounded-xl border border-amber-500/20 bg-amber-950/20 p-4 text-sm text-amber-200">This title is not available in the kids profile because it is not in the kids catalog or approved for a child-safe rating.</p>;
  return (
   <section className="mt-8 space-y-5">
+   <div className="rounded-2xl border border-white/10 bg-[#111] p-4">
+    <p className="mb-3 text-xs font-semibold uppercase tracking-[.2em] text-zinc-500">Playback network</p>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+     {[
+      {name:"Stark",alt:"Iron Man arc reactor",src:"https://image.pngaaa.com/113/19113-middle.png"},
+      {name:"S.H.I.E.L.D.",alt:"S.H.I.E.L.D. eagle emblem",src:"https://cdn.imgbin.com/13/23/11/imgbin-s-h-i-e-l-d-logo-marvel-cinematic-universe-hydra-marvel-comics-black-shield-black-eagle-logo-nhMQDaRgt9yv5xyDj3ux9M2PY.jpg"},
+      {name:"Wakanda",alt:"Black Panther emblem",src:"https://www.vhv.rs/dpng/d/5-56903_black-panther-logo-png-transparent-png.png"},
+      {name:"Quantum",alt:"Ant-Man Quantumania logo",src:"https://images.seeklogo.com/logo-png/45/1/ant-man-and-the-wasp-quantumania-logo-png_seeklogo-455812.png"},
+      {name:"DOOM",alt:"Doctor Doom mask",src:"https://wallpapers.com/images/featured/dr-doom-png-3oztuhafsmcudyzu.jpg"}
+     ].map(item=><div key={item.name} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-black/30 p-2">
+      <img src={item.src} alt={item.alt} loading="lazy" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-lg bg-zinc-900 object-contain"/>
+      <span className="truncate text-xs font-semibold text-zinc-200">{item.name}</span>
+     </div>)}
+    </div>
+    <p className="mt-3 text-[11px] text-zinc-500">MCU-inspired provider identities. Source adapters remain disabled until authorised playback endpoints are configured.</p>
+   </div>
    {kind==="tv"&&<div className="rounded-2xl border border-white/10 bg-[#111] p-4 sm:p-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
      <div><p className="text-xs font-semibold uppercase tracking-[.2em] text-zinc-500">Episodes</p><h2 className="mt-1 text-xl font-bold">Choose an episode</h2></div>
