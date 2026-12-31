@@ -42,7 +42,7 @@ async function animeSearch(query: string) {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        query: \`query ($search: String) { Page(page: 1, perPage: 30) { media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { id idMal format episodes seasonYear averageScore status genres title { romaji english native } coverImage { large } description(asHtml: false) } } }\`,
+        query: `query ($search: String) { Page(page: 1, perPage: 30) { media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { id idMal format episodes seasonYear averageScore status genres title { romaji english native } coverImage { large } description(asHtml: false) } } }`,
         variables: { search: query },
       }),
       cache: "no-store",
@@ -51,7 +51,7 @@ async function animeSearch(query: string) {
     if (!response.ok) return [];
     const payload = await response.json();
     return (payload?.data?.Page?.media || []).map((item: any) => ({
-      id: \`anilist-\${item.id}\`, anilistId: item.id, malId: item.idMal || null,
+      id: `anilist-${item.id}`, anilistId: item.id, malId: item.idMal || null,
       title: item.title?.english || item.title?.romaji || item.title?.native || "Untitled anime",
       alternate_titles: [item.title?.romaji, item.title?.english, item.title?.native].filter(Boolean),
       year: item.seasonYear ? String(item.seasonYear) : "",
@@ -76,7 +76,7 @@ async function publicDomainSearch(query: string) {
     return (Array.isArray(payload?.results) ? payload.results : []).map((row: any) => ({
       ...row, id: row.id, title: row.title || row.id, type: "movie",
       poster: null, source: "Internet Archive · CC0/Public Domain candidate",
-      playback_available: false, playback_endpoint: row.playback_endpoint || \`/open/playback/\${encodeURIComponent(row.id)}\`,
+      playback_available: false, playback_endpoint: row.playback_endpoint || `/open/playback/${encodeURIComponent(row.id)}`,
     }));
   } catch {
     return [];
