@@ -30,7 +30,7 @@ export function TitleDetailPlayer({ id, title, kind, imdbId, mediaType, ageRatin
     <div className="flex flex-wrap items-end justify-between gap-3">
      <div><p className="text-xs font-semibold uppercase tracking-[.2em] text-zinc-500">Episodes</p><h2 className="mt-1 text-xl font-bold">Choose an episode</h2></div>
      <label className="text-xs text-zinc-400">Season
-      <select value={season} onChange={e=>{const nextSeason=Number(e.target.value);setSeason(nextSeason);setEpisode(seasons?.find(entry=>entry.season===nextSeason)?.episodes[0]?.episode??1);}} className="ml-2 rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-white">
+      <select value={season} onChange={e=>{const nextSeason=Number(e.target.value);setSeason(nextSeason);setEpisode(loadedSeasons.find(entry=>entry.season===nextSeason)?.episodes[0]?.episode??1);}} className="ml-2 rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-white">
        {seasonOptions.map(s=><option key={s} value={s}>Season {s}</option>)}
       </select>
      </label>
