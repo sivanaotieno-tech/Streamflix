@@ -8,7 +8,7 @@ import { TitleCastSection } from "@/components/title-cast-section";
 import { getImdbMetadata } from "@/lib/imdb-metadata";
 
 type Props = { params: Promise<{ id: string }> };
-const API_BASE = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-api.vercel.app").replace(/\/+$/, "");
+const API_BASE = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-oxem0ygwl-sivanaotieno-techs-projects.vercel.app").replace(/\/+$/, "");
 
 async function getAniListTitle(id: number) {
   try {
