@@ -19,7 +19,7 @@ const providers = [
     name: "S.H.I.E.L.D.",
     original: "VidSRC",
     order: 2,
-    icon: "https://cdn.imgbin.com/13/23/11/imgbin-s-h-i-e-l-d-logo-marvel-cinematic-universe-hydra-marvel-comics-png-black-shield-black-eagle-logo-nhMQDaRgt9yv5xyDj3ux9M2PY.jpg",
+    icon: "https://cdn.imgbin.com/13/23/11/imgbin-s-h-i-e-l-d-logo-marvel-cinematic-universe-hydra-marvel-comics-black-shield-black-eagle-logo-nhMQDaRgt9yv5xyDj3ux9M2PY.jpg",
     iconAlt: "S.H.I.E.L.D. eagle emblem",
     imageSource: "https://imgbin.com/png/hyMtY8Zk/s-h-i-e-l-d-logo-marvel-cinematic-universe-hydra-marvel-comics-png"
   },
