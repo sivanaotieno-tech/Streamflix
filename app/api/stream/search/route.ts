@@ -5,8 +5,8 @@ import * as cheerio from "cheerio";
 export const runtime = "nodejs";
 export const revalidate = 120;
 
-const clean = (v: unknown) => String(v ?? "").replace(/\\s+/g, " ").trim();
-const fold = (v: unknown) => clean(v).normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+const clean = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
+const fold = (v: unknown) => clean(v).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const typeFor = (v: string) => ["tv", "series", "tvshow", "tv show"].includes(v.toLowerCase()) ? "tv" : v.toLowerCase();
 
 async function imdbPublicSearch(query: string) {
@@ -24,13 +24,13 @@ async function imdbPublicSearch(query: string) {
     const rows: Array<Record<string, unknown>> = [];
     $("a[href*='/title/tt']").each((_, node) => {
       const href = $(node).attr("href") || "";
-      const id = href.match(/\\/title\\/(tt\\d+)/)?.[1];
+      const id = href.match(/\/title\/(tt\d+)/)?.[1];
       const title = clean($(node).text());
       if (!id || title.length < 2 || rows.some((r) => r.imdbId === id)) return;
       const parent = $(node).closest("li");
       const description = clean(parent.text());
-      const year = description.match(/(?:19|20)\\d{2}/)?.[0] || "";
-      rows.push({ id, imdbId: id, title, year, type: "movie", overview: "", poster: null, source: "IMDb public results", playback_available: false });
+      const year = description.match(/(?:19|20)\d{2}/)?.[0] || "";
+      rows.push({ id, imdbId: id, title, year, type: normalizedScope === "tv" ? "tv" : "movie", overview: "", poster: null, source: "IMDb public results", playback_available: false });
     });
     return rows.slice(0, 20);
   } catch {
