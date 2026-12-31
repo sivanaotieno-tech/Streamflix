@@ -20,7 +20,32 @@ export async function GET(request: NextRequest) {
   const audio = (p.get("audio") || "sub").toLowerCase() === "dub" ? "dub" : "sub";
   const item = catalog.find((entry) => entry.id === id || entry.imdbId === id ||
     (!!imdbId && entry.imdbId === imdbId) || (!!title && entry.title.toLowerCase() === title));
-  if (!item) return NextResponse.json({ available: false, error: "Title not found in Streamivio catalogue." }, { status: 404 });
+  if (!item) {
+    // Search results from the open catalogue can resolve only through its
+    // server-side licence recheck (Internet Archive CC0/Public Domain allowlist).
+    if (/^[A-Za-z0-9._-]{1,100}$/.test(id)) {
+      const base = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-api.vercel.app").replace(/\\/+$/, "");
+      try {
+        const response = await fetch(new URL(`/open/playback/${encodeURIComponent(id)}`, base), {
+          cache: "no-store", signal: AbortSignal.timeout(12000),
+        });
+        const payload = await response.json();
+        if (response.ok && payload?.available === true && typeof payload.stream_url === "string" && payload.stream_url.startsWith("https://")) {
+          return NextResponse.json({
+            available: true, playback_verified: true, format: "mp4",
+            stream_url: payload.stream_url, player_url: payload.embed_url || null,
+            title: payload.title || id, source: "DOOM · Public Domain Cinema",
+            engine: "DOOM", rights_status: "public_domain",
+            rights_reference: payload.rights_reference, subtitles: [],
+            notice: payload.notice,
+          }, { headers: { "Cache-Control": "no-store" } });
+        }
+      } catch {
+        // Continue to the normal not-found response; never invent a stream URL.
+      }
+    }
+    return NextResponse.json({ available: false, playback_verified: false, error: "Title not found in the authorised Streamivio catalogue or public-domain playback index." }, { status: 404 });
+  }
 
   const record = item as typeof item & Record<string, any>;
   const episodeRecords = Array.isArray(record.episodes) ? record.episodes : [];
