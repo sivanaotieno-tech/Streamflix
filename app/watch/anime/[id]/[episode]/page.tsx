@@ -10,12 +10,13 @@ export default async function AnimeWatchPage({
   const { id, episode } = await params;
   const query = await searchParams;
   const episodeNumber = Number(episode);
-  if (!/^\d{1,32}$/.test(id) || !Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > 10000) {
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id) || !Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > 10000) {
     return <main className="grid min-h-screen place-items-center bg-[#070812] text-white">Invalid anime episode.</main>;
   }
   return (
     <AnimeWatchPlayer
-      id={id}\n      title={(query.title || "Anime").slice(0, 160)}
+      id={id}
+      title={(query.title || "Anime").slice(0, 160)}
       episode={episodeNumber}
       subUrl={query.sub}
       dubUrl={query.dub}
