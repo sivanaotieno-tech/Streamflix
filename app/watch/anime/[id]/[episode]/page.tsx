@@ -15,7 +15,7 @@ export default async function AnimeWatchPage({
   }
   return (
     <AnimeWatchPlayer
-      title={(query.title || "Anime").slice(0, 160)}
+      id={id}\n      title={(query.title || "Anime").slice(0, 160)}
       episode={episodeNumber}
       subUrl={query.sub}
       dubUrl={query.dub}
