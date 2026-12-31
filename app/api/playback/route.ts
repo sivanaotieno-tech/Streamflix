@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     source.video_format === "mp4" || path.endsWith(".mp4") ? "mp4" : null;
   if (!format) return NextResponse.json({ available: false, error: "Only MP4 and M3U8 sources are supported." }, { status: 415 });
   return NextResponse.json({ available: true, playback_verified: false, format, stream_url: stream,
-    title: item.title, season, episode, audio, source: "Streamivio authorised library",
+    title: item.title, season, episode, audio, source: "DOOM", engine: "DOOM",
     subtitles: Array.isArray(source.subtitles) ? source.subtitles : [] },
     { headers: { "Cache-Control": "no-store" } });
 }
