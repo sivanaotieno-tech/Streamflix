@@ -6,6 +6,7 @@ import { OfficialBanner } from "@/components/official-banner";
 import { TitleDetailPlayer } from "@/components/title-detail-player";
 import { TitleCastSection } from "@/components/title-cast-section";
 import { getImdbMetadata } from "@/lib/imdb-metadata";
+import { fetchConsumetAnimeInfo } from "@/lib/consumet";
 
 type Props = { params: Promise<{ id: string }> };
 const API_BASE = (process.env.STREAMIVIO_API_URL || process.env.NEXT_PUBLIC_STREAMIVIO_API_URL || "https://streamivio-oxem0ygwl-sivanaotieno-techs-projects.vercel.app").replace(/\/+$/, "");
@@ -45,12 +46,21 @@ export default async function MoviePage({ params }: Props) {
   const { id } = await params;
   const decoded = decodeURIComponent(id);
   const imdbId = decoded.startsWith("tt") ? decoded : decoded.startsWith("imdb-") ? decoded.slice(5) : "";
+  const consumetAnime = decoded.startsWith("consumet-anilist-")
+    ? await fetchConsumetAnimeInfo(decoded.slice("consumet-anilist-".length))
+    : null;
   const catalogItem = catalog.find((entry) =>
     (entry.id === decoded || (imdbId && entry.imdbId === imdbId)) && entry.type === "movie"
   );
   const metadata = !catalogItem && /^tt\d{5,12}$/i.test(imdbId) ? await getImdbMetadata(imdbId, "movie") : null;
   const openItem = !catalogItem && !metadata ? await getOpenMovie(decoded) : undefined;
-  const item: CatalogTitle | undefined = catalogItem ?? (metadata ? {
+  const item: CatalogTitle | undefined = catalogItem ?? (consumetAnime ? {
+    id: decoded, title: consumetAnime.title,
+    overview: consumetAnime.description || "Anime metadata supplied by Consumet.",
+    year: consumetAnime.releaseDate || "", rating: 0, type: "anime",
+    genres: consumetAnime.genres || [], country: [], source: "Consumet · AniList metadata",
+    poster: consumetAnime.image || null,
+  } : metadata ? {
     id: imdbId, title: metadata.name || metadata.title || "IMDb movie " + imdbId,
     overview: metadata.description || "Movie details are available; playback depends on a configured authorised source.",
     year: metadata.year || "", rating: Number(metadata.imdbRating) || 0, type: "movie",
@@ -71,7 +81,7 @@ export default async function MoviePage({ params }: Props) {
             <h1 className="mt-3 text-4xl font-bold tracking-tight md:text-6xl">{item.title}</h1>
             <p className="mt-4 text-sm text-zinc-400">{[item.year, item.genres.join(" · "), item.rating > 0 ? "IMDb " + item.rating.toFixed(1) : ""].filter(Boolean).join("  •  ")}</p>
             {item.overview && <p className="mt-6 max-w-2xl leading-7 text-zinc-300">{item.overview}</p>}
-            <TitleDetailPlayer id={item.id} title={item.title} kind="movie" imdbId={item.imdbId} mediaType={item.type} ageRating={item.ageRating} />
+            <TitleDetailPlayer id={item.id} title={item.title} kind={item.type === "anime" || item.type === "tv" ? "tv" : "movie"} imdbId={item.imdbId} mediaType={item.type} ageRating={item.ageRating} />
             <TitleCastSection id={item.id} title={item.title} year={item.year} type={item.type} imdbId={item.imdbId} />
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/" className="rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black">Explore catalogue</Link>
