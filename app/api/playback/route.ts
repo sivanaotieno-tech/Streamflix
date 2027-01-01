@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { catalog } from "@/app/data/catalog";
-import { resolveConsumetAnime } from "@/lib/consumet";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -133,13 +132,12 @@ export async function GET(request: NextRequest) {
   const item = catalog.find((entry) => entry.id === id || entry.imdbId === id ||
     (!!imdbId && entry.imdbId === imdbId) || (!!title && entry.title.toLowerCase() === title));
   const requestedType = (p.get("type") || "").toLowerCase();
-  if (requestedType === "anime" && id.startsWith("consumet-")) {
-    const resolved = await resolveConsumetAnime(id.slice("consumet-".length), episode, audio);
-    if (resolved) return NextResponse.json(resolved, { headers: { "Cache-Control": "no-store" } });
+  if (requestedType === "anime" && id.startsWith("consumet-anilist-")) {
     return NextResponse.json({
-      available: false, playback_verified: false,
-      error: "Consumet could not resolve a playable stream for this episode. Try another episode or audio version."
-    }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      available: false,
+      playback_verified: false,
+      error: "Consumet supplied anime metadata and episode information, but no authorised media stream is attached to this title. Add an owned, licensed, or public-domain MP4/M3U8 source to enable DOOM playback.",
+    }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
   const providerResult = await resolveConfiguredProvider({
     id,
