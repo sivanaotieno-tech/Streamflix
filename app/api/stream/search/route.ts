@@ -78,27 +78,6 @@ async function publicDomainSearch(query: string) {
   }
 }
 
-async function internetArchiveSearch(query: string) {
-  try {
-    const url = new URL("https://archive.org/advancedsearch.php");
-    url.searchParams.set("q", 'title:"' + query.replace(/["\\\\]/g, " ") + '" AND mediatype:movies');
-    url.searchParams.append("fl[]", "identifier");
-    url.searchParams.append("fl[]", "title");
-    url.searchParams.append("fl[]", "year");
-    url.searchParams.append("fl[]", "licenseurl");
-    url.searchParams.set("rows", "15");
-    url.searchParams.set("output", "json");
-    const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10000) });
-    if (!response.ok) return [];
-    const payload = await response.json();
-    const docs = Array.isArray(payload?.response?.docs) ? payload.response.docs : [];
-    return docs.filter((row: any) => {
-      const license = String(row.licenseurl || "").toLowerCase();
-      return license.includes("creativecommons.org/publicdomain/mark/1.0") || license.includes("creativecommons.org/publicdomain/zero/1.0");
-    }).map((row: any) => ({ id: "ia-" + row.identifier, title: row.title || row.identifier, year: row.year || "", type: "movie", poster: "https://archive.org/services/img/" + encodeURIComponent(row.identifier), source: "Internet Archive · Public Domain", playback_available: true, playback_endpoint: "/api/playback?id=" + encodeURIComponent("ia-" + row.identifier) }));
-  } catch (error) { console.error("[Internet Archive] Search failed:", error); return []; }
-}
-
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const q = clean(params.get("q"));
@@ -125,13 +104,12 @@ export async function GET(request: NextRequest) {
     normalizedScope === "anime" ? ["anime"] :
     normalizedScope === "all" ? ["movie", "series"] : [];
 
-  const [metadataGroups, animeRows, freeRows, archiveRows] = await Promise.all([
+  const [metadataGroups, animeRows, freeRows] = await Promise.all([
     Promise.all(kinds.filter(kind => kind !== "anime").map(kind => backendSearch(q, kind))),
     normalizedScope === "anime" || normalizedScope === "all" ? animeSearch(q) : Promise.resolve([]),
     normalizedScope === "movie" || normalizedScope === "all" ? publicDomainSearch(q) : Promise.resolve([]),
-    normalizedScope === "movie" || normalizedScope === "all" ? internetArchiveSearch(q) : Promise.resolve([]),
   ]);
-  const remote = [...metadataGroups.flat(), ...animeRows, ...freeRows, ...archiveRows];
+  const remote = [...metadataGroups.flat(), ...animeRows, ...freeRows];
   const merged = [...local, ...remote].filter((item, index, all) => {
     const key = String(item.imdbId || item.imdb_id || item.anilistId || item.wikidata_id || item.id || fold(item.title));
     return all.findIndex(candidate => String(candidate.imdbId || candidate.imdb_id || candidate.anilistId || candidate.wikidata_id || candidate.id || fold(candidate.title)) === key) === index;
