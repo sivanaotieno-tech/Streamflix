@@ -163,6 +163,26 @@ async function resolveInternetArchivePublicDomain(title: string) {
   }
 }
 
+async function resolveInternetArchiveByIdentifier(identifier: string) {
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(identifier)) return null;
+  try {
+    const response = await fetch("https://archive.org/metadata/" + encodeURIComponent(identifier), { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const metadata = payload?.metadata || {};
+    const license = String(metadata.licenseurl || "").toLowerCase();
+    const rights = String(metadata.rights || "").toLowerCase();
+    if (!(license.includes("creativecommons.org/publicdomain/mark/1.0") || license.includes("creativecommons.org/publicdomain/zero/1.0") || rights.includes("public domain"))) return null;
+    const files = Array.isArray(payload?.files) ? payload.files : [];
+    const video = files.find((file: any) => typeof file?.name === "string" && file.name.toLowerCase().endsWith(".mp4") && !file.name.toLowerCase().includes("_thumb") && file.private !== "true");
+    if (!video || !payload?.server || !payload?.dir) return null;
+    const filePath = video.name.split("/").map(encodeURIComponent).join("/");
+    const streamUrl = "https://" + payload.server + payload.dir + "/" + filePath;
+    if (!isHttps(streamUrl)) return null;
+    return { available: true, playback_verified: false, format: "mp4" as const, stream_url: streamUrl, title: String(metadata.title || identifier), source: "Internet Archive · Public Domain", engine: "DOOM", rights_status: "public_domain", rights_reference: license || rights || ("https://archive.org/details/" + identifier), subtitles: [], notice: "Public-domain or CC0 licence metadata checked against Internet Archive." };
+  } catch (error) { console.error("[Internet Archive] Identifier playback lookup failed:", error); return null; }
+}
+
 export async function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams;
   const id = (p.get("id") || "").trim();
@@ -174,6 +194,11 @@ export async function GET(request: NextRequest) {
   const item = catalog.find((entry) => entry.id === id || entry.imdbId === id ||
     (!!imdbId && entry.imdbId === imdbId) || (!!title && entry.title.toLowerCase() === title));
   const requestedType = (p.get("type") || "").toLowerCase();
+  if (id.startsWith("ia-")) {
+    const archiveResult = await resolveInternetArchiveByIdentifier(id.slice(3));
+    if (archiveResult) return NextResponse.json(archiveResult, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ available: false, playback_verified: false, error: "This Internet Archive item does not expose an MP4 with verified public-domain or CC0 rights." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
   if (requestedType === "anime" && id.startsWith("consumet-anilist-")) {
     return NextResponse.json({
       available: false,
