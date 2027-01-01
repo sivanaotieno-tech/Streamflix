@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { catalog } from "@/app/data/catalog";
+import { resolveConsumetAnime } from "@/lib/consumet";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -131,6 +132,17 @@ export async function GET(request: NextRequest) {
   const audio = (p.get("audio") || "sub").toLowerCase() === "dub" ? "dub" : "sub";
   const item = catalog.find((entry) => entry.id === id || entry.imdbId === id ||
     (!!imdbId && entry.imdbId === imdbId) || (!!title && entry.title.toLowerCase() === title));
+  const requestedType = (p.get("type") || "").toLowerCase();
+  if (requestedType === "anime" && id.startsWith("consumet-")) {
+    const resolved = await resolveConsumetAnimeEpisode(id.slice("consumet-".length), episode, audio);
+    if (resolved) return NextResponse.json(resolved, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({
+      available: false, playback_verified: false,
+      error: process.env.CONSUMET_API_URL
+        ? "Consumet could not resolve a playable stream for this episode. Try another episode or audio version."
+        : "Consumet is selected but not connected yet. Configure CONSUMET_API_URL with your self-hosted Consumet API address.",
+    }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   const providerResult = await resolveConfiguredProvider({
     id,
     imdbId: imdbId || (/^tt\d{5,12}$/.test(id) ? id : ""),
