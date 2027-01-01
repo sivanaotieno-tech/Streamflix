@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { catalog } from "@/app/data/catalog";
+import { searchConsumetAnime } from "@/lib/consumet";
 
 export const runtime = "nodejs";
 export const revalidate = 120;
@@ -37,32 +38,43 @@ async function backendSearch(query: string, kind: string) {
 }
 
 async function animeSearch(query: string) {
-  try {
-    const response = await fetch("https://graphql.anilist.co", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        query: `query ($search: String) { Page(page: 1, perPage: 30) { media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { id idMal format episodes seasonYear averageScore status genres title { romaji english native } coverImage { large } description(asHtml: false) } } }`,
-        variables: { search: query },
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) return [];
-    const payload = await response.json();
-    return (payload?.data?.Page?.media || []).map((item: any) => ({
-      id: `anilist-${item.id}`, anilistId: item.id, malId: item.idMal || null,
-      title: item.title?.english || item.title?.romaji || item.title?.native || "Untitled anime",
-      alternate_titles: [item.title?.romaji, item.title?.english, item.title?.native].filter(Boolean),
-      year: item.seasonYear ? String(item.seasonYear) : "",
-      type: "anime", format: item.format || "", episodes: item.episodes || null,
-      overview: item.description || "", poster: item.coverImage?.large || null,
-      genres: item.genres || [], rating: item.averageScore ? item.averageScore / 10 : null,
-      status: item.status || "", source: "AniList", playback_available: false,
-    }));
-  } catch {
-    return [];
-  }
+  const [consumetRows, anilistRows] = await Promise.all([
+    searchConsumetAnime(query),
+    (async () => {
+      try {
+        const response = await fetch("https://graphql.anilist.co", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            query: `query ($search: String) { Page(page: 1, perPage: 30) { media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { id idMal format episodes seasonYear averageScore status genres title { romaji english native } coverImage { large } description(asHtml: false) } } }`,
+            variables: { search: query },
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) return [];
+        const payload = await response.json();
+        return (payload?.data?.Page?.media || []).map((item: any) => ({
+          id: `anilist-${item.id}`, anilistId: item.id, malId: item.idMal || null,
+          title: item.title?.english || item.title?.romaji || item.title?.native || "Untitled anime",
+          alternate_titles: [item.title?.romaji, item.title?.english, item.title?.native].filter(Boolean),
+          year: item.seasonYear ? String(item.seasonYear) : "", type: "anime",
+          format: item.format || "", episodes: item.episodes || null, overview: item.description || "",
+          poster: item.coverImage?.large || null, genres: item.genres || [],
+          rating: item.averageScore ? item.averageScore / 10 : null, status: item.status || "",
+          source: "AniList", playback_available: false,
+        }));
+      } catch { return []; }
+    })(),
+  ]);
+  const consumet = consumetRows.map((item) => ({
+    id: `consumet-${item.id}`, consumetId: item.id, title: item.title || "Untitled anime",
+    alternate_titles: [], year: item.releaseDate || "", type: "anime",
+    episodes: item.episodes || null, overview: item.description || "",
+    poster: item.image || null, source: "Consumet", playback_available: true,
+    playback_provider: "consumet",
+  }));
+  return [...consumet, ...anilistRows];
 }
 
 async function publicDomainSearch(query: string) {
