@@ -134,13 +134,11 @@ export async function GET(request: NextRequest) {
     (!!imdbId && entry.imdbId === imdbId) || (!!title && entry.title.toLowerCase() === title));
   const requestedType = (p.get("type") || "").toLowerCase();
   if (requestedType === "anime" && id.startsWith("consumet-")) {
-    const resolved = await resolveConsumetAnimeEpisode(id.slice("consumet-".length), episode, audio);
+    const resolved = await resolveConsumetAnime(id.slice("consumet-".length), episode, audio);
     if (resolved) return NextResponse.json(resolved, { headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({
       available: false, playback_verified: false,
-      error: process.env.CONSUMET_API_URL
-        ? "Consumet could not resolve a playable stream for this episode. Try another episode or audio version."
-        : "Consumet is selected but not connected yet. Configure CONSUMET_API_URL with your self-hosted Consumet API address.",
+      error: "Consumet could not resolve a playable stream for this episode. Try another episode or audio version."
     }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   const providerResult = await resolveConfiguredProvider({
