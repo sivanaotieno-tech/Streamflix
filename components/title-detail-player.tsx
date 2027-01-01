@@ -42,29 +42,40 @@ export function TitleDetailPlayer({ id, title, kind, imdbId, mediaType, ageRatin
     </div>
     <p className="mt-3 text-[11px] text-zinc-500">MCU-inspired provider identities. Source adapters remain disabled until authorised playback endpoints are configured.</p>
    </div>
-   {kind==="tv"&&<div className="rounded-2xl border border-white/10 bg-[#111] p-4 sm:p-5">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-     <div><p className="text-xs font-semibold uppercase tracking-[.2em] text-zinc-500">Episodes</p><h2 className="mt-1 text-xl font-bold">Choose an episode</h2></div>
-     <label className="text-xs text-zinc-400">Season
-      <select value={season} onChange={e=>{const nextSeason=Number(e.target.value);setSeason(nextSeason);setEpisode(loadedSeasons.find(entry=>entry.season===nextSeason)?.episodes[0]?.episode??1);}} className="ml-2 rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-white">
-       {seasonOptions.map(s=><option key={s} value={s}>Season {s}</option>)}
-      </select>
-     </label>
+   <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="min-w-0 space-y-3">
+     <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#080808]">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+       <div><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-zinc-500">Now playing</p><p className="mt-1 truncate text-sm font-semibold text-white">{title}{kind==="tv"?" · S"+season+" E"+episode:""}</p></div>
+       <span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-400">DOOM PLAYER</span>
+      </div>
+      {playerUrl?<video ref={videoRef} key={playerUrl} controls autoPlay playsInline preload="metadata" className="aspect-video w-full bg-black" src={format==="mp4"?playerUrl:undefined} onLoadedMetadata={event=>{const video=event.currentTarget;if(resumeAt>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(resumeAt,Math.max(0,video.duration-1));}} onTimeUpdate={event=>{const video=event.currentTarget;saveProgress(Math.floor(video.currentTime),Number.isFinite(video.duration)?video.duration:0);}} onPause={event=>{const video=event.currentTarget;saveProgress(Math.floor(video.currentTime),Number.isFinite(video.duration)?video.duration:0);}} onEnded={()=>{try{localStorage.removeItem(progressKeyFor(directProgressId,activeProfileId));const key=continueWatchingKeyFor(activeProfileId);const saved=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify(Array.isArray(saved)?saved.filter((entry:any)=>String(entry?.item?.id)!==String(id)):[]));setResumeAt(0);}catch(e){console.error("Completed playback progress could not be cleared",e);setError("Completed playback progress could not be cleared from this browser.");}}} onError={()=>setError("The media host did not deliver a playable stream.")}>Your browser cannot play this video format.</video>:<div className="flex aspect-video flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#242424_0%,_#090909_68%)] px-6 text-center">
+       <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-white/5 text-2xl text-white">▶</div>
+       <p className="text-base font-semibold text-white">{loading?"Connecting to Streamivio…":"Your player is ready"}</p>
+       <p className="mt-2 max-w-sm text-xs leading-5 text-zinc-400">{kind==="tv"?"Choose a season and episode from the panel, then press Play episode.":"Press Play movie to load an available stream."}</p>
+       {kind==="movie"&&<button type="button" onClick={()=>void play()} disabled={loading} className="mt-5 rounded-lg bg-[#e50914] px-6 py-3 text-sm font-bold text-white disabled:opacity-60">{loading?"Connecting…":"▶ Play movie"}</button>}
+      </div>}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-xs text-zinc-500"><span>{format?format.toUpperCase()+" · DOOM engine":"Streamivio playback"}</span>{notice&&<span>{notice}</span>}</div>
+     </div>
+     {String(mediaType||"").toLowerCase()==="anime"&&<label className="inline-flex items-center gap-2 text-sm text-zinc-300">Audio <select value={audio} onChange={e=>setAudio(e.target.value as "sub"|"dub")} className="rounded-lg border border-white/10 bg-zinc-900 px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></label>}
+     {error&&<p role="status" className="rounded-lg border border-amber-900/50 bg-amber-950/20 p-3 text-sm text-amber-200">{error}</p>}
     </div>
-    {episodeInfoLoading?<p className="mt-4 text-sm text-zinc-400">Loading episode information…</p>:episodeOptions.length===0?<p className="mt-4 text-sm text-zinc-400">Episode information is not available for this title yet. No placeholder episodes are shown.</p>:<div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-     {episodeOptions.map(ep=>{const episodeTitle=selectedSeason?.episodes.find(entry=>entry.episode===ep)?.title;return <button key={ep} type="button" onClick={()=>setEpisode(ep)} aria-pressed={episode===ep} className={"group rounded-xl border p-3 text-left transition "+(episode===ep?"border-white bg-white text-black":"border-white/10 bg-black/30 text-white hover:border-white/40 hover:bg-white/[.06]")}>
-      <div className="flex items-center justify-between"><span className="text-[10px] uppercase tracking-wider opacity-60">Episode</span>{episode===ep&&<span>✓</span>}</div>
-      <div className="mt-1 text-lg font-bold">{String(ep).padStart(2,"0")}</div>
-      <div className="mt-1 text-[11px] opacity-60">{episodeTitle||"Season "+season}</div>
-     </button>;})}
-    </div>}
-    {episodeOptions.length>0&&<p className="mt-3 text-xs text-zinc-500">Selected: Season {season}, Episode {episode}</p>}
-    <button onClick={()=>void play(episode,season)} disabled={loading} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#e50914] px-5 py-3 text-sm font-bold text-white disabled:opacity-60">{loading?"Connecting…":"Play S"+season+" · E"+episode}</button>
-   </div>}
-   {String(mediaType||"").toLowerCase()==="anime"&&<label className="mr-3 inline-flex items-center gap-2 text-sm text-zinc-300">Audio <select value={audio} onChange={e=>setAudio(e.target.value as "sub"|"dub")} className="rounded-lg border border-white/10 bg-zinc-900 px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></label>}{kind==="movie"&&<button type="button" onClick={()=>void play()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg bg-[#e50914] px-6 py-3 text-sm font-bold text-white disabled:opacity-60">{loading?"Connecting…":"▶ Play movie"}</button>}
-   {error&&<p role="status" className="rounded-lg border border-amber-900/50 bg-amber-950/20 p-3 text-sm text-amber-200">{error}</p>}
-   
-   {playerUrl&&<div className="overflow-hidden rounded-xl bg-black"><video ref={videoRef} key={playerUrl} controls playsInline preload="metadata" className="aspect-video w-full" src={format==="mp4"?playerUrl:undefined} onLoadedMetadata={event=>{const video=event.currentTarget;if(resumeAt>0&&Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(resumeAt,Math.max(0,video.duration-1));}} onTimeUpdate={event=>{const video=event.currentTarget;saveProgress(Math.floor(video.currentTime),Number.isFinite(video.duration)?video.duration:0);}} onPause={event=>{const video=event.currentTarget;saveProgress(Math.floor(video.currentTime),Number.isFinite(video.duration)?video.duration:0);}} onEnded={()=>{try{localStorage.removeItem(progressKeyFor(directProgressId,activeProfileId));const key=continueWatchingKeyFor(activeProfileId);const saved=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify(Array.isArray(saved)?saved.filter((entry:any)=>String(entry?.item?.id)!==String(id)):[]));setResumeAt(0);}catch(e){console.error("Completed playback progress could not be cleared",e);setError("Completed playback progress could not be cleared from this browser.");}}} onError={()=>setError("The media host did not deliver a playable stream.")}>Your browser cannot play this video format.</video>{notice&&<p className="px-3 py-2 text-xs text-zinc-400">{notice}</p>}<p className="px-3 pb-3 text-xs text-zinc-500">{format.toUpperCase()} · DOOM engine</p></div>}
+    {kind==="tv"&&<aside className="overflow-hidden rounded-2xl border border-white/10 bg-[#111]">
+     <div className="border-b border-white/10 p-4"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-zinc-500">Episode guide</p><h2 className="mt-1 text-lg font-bold text-white">Select episode</h2>
+      <label className="mt-3 block text-xs text-zinc-400">Season
+       <select value={season} onChange={e=>{const nextSeason=Number(e.target.value);setSeason(nextSeason);setEpisode(loadedSeasons.find(entry=>entry.season===nextSeason)?.episodes[0]?.episode??1);}} className="mt-1.5 w-full rounded-lg border border-white/10 bg-zinc-900 px-3 py-2.5 text-sm text-white">
+        {seasonOptions.map(s=><option key={s} value={s}>Season {s}</option>)}
+       </select>
+      </label>
+     </div>
+     <div className="max-h-[440px] space-y-1 overflow-y-auto p-2">
+      {episodeInfoLoading?<p className="p-4 text-sm text-zinc-400">Loading episodes…</p>:episodeOptions.length===0?<p className="p-4 text-sm text-zinc-400">Episode information is not available for this title yet. No placeholder episodes are shown.</p>:episodeOptions.map(ep=>{const episodeTitle=selectedSeason?.episodes.find(entry=>entry.episode===ep)?.title;return <button key={ep} type="button" onClick={()=>setEpisode(ep)} aria-pressed={episode===ep} className={"flex w-full items-center gap-3 rounded-xl border p-3 text-left transition "+(episode===ep?"border-white/30 bg-white/[.10] text-white":"border-transparent text-zinc-300 hover:border-white/10 hover:bg-white/[.04]")}>
+       <span className="flex h-9 w-12 shrink-0 items-center justify-center rounded-md bg-black/50 text-sm font-bold">{String(ep).padStart(2,"0")}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{episodeTitle||"Episode "+ep}</span><span className="mt-1 block text-[10px] text-zinc-500">Season {season} · Episode {ep}</span></span>{episode===ep&&<span className="text-xs text-white">✓</span>}
+      </button>;})}
+     </div>
+     {episodeOptions.length>0&&<div className="border-t border-white/10 p-3"><p className="mb-3 text-[11px] text-zinc-500">Selected: S{season} · E{episode}</p><button onClick={()=>void play(episode,season)} disabled={loading} className="w-full rounded-lg bg-[#e50914] px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{loading?"Connecting…":"▶ Play episode"}</button></div>}
+    </aside>}
+   </div>
   </section>
  );
 }
