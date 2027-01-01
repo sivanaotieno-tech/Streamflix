@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { catalog } from "@/app/data/catalog";
+import { fetchConsumetAnimeInfo } from "@/lib/consumet";
 
 export const revalidate = 300;
 
@@ -8,6 +9,22 @@ export async function GET(request: NextRequest) {
   const id = (params.get("id") || "").trim();
   const title = (params.get("title") || "").trim().toLowerCase();
   if (!id && !title) return NextResponse.json({ error: "Provide a title ID or title." }, { status: 400 });
+  if (id.startsWith("consumet-anilist-")) {
+    const info = await fetchConsumetAnimeInfo(id.slice("consumet-anilist-".length));
+    if (!info) return NextResponse.json({ id, title: title || id, seasons: [], audio: [], available: false, message: "Consumet could not load episode metadata for this anime." }, { status: 404 });
+    const episodes = Array.isArray(info.episodes) ? info.episodes : [];
+    return NextResponse.json({
+      id,
+      title: info.title,
+      type: "anime",
+      seasons: episodes.length ? [{ season: 1, episodes }] : [],
+      audio: [],
+      available: episodes.length > 0,
+      source: "Consumet · AniList metadata",
+      playback_available: false,
+      message: "Episode metadata loaded. Playback requires an authorised media source.",
+    }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } });
+  }
   const item = catalog.find((entry) => entry.id === id || entry.imdbId === id || entry.title.toLowerCase() === title);
   if (!item) return NextResponse.json({ title: title || id, seasons: [], audio: [], available: false, message: "No episode metadata is present in the Streamivio catalogue yet." });
   const raw = item as typeof item & { seasons?: Array<{ season: number; episodes: Array<{ episode: number; title?: string }> }>; episodes?: Array<{ season?: number; episode: number; title?: string; audio?: string }> };
