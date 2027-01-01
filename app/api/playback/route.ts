@@ -121,6 +121,48 @@ async function resolvePublicDomainByTitle(title: string) {
   }
 }
 
+/** Direct Internet Archive playback for explicit Public Domain Mark / CC0 films. */
+async function resolveInternetArchivePublicDomain(title: string) {
+  const cleanTitle = title.replace(/[\r\n]+/g, " ").trim().slice(0, 120);
+  if (cleanTitle.length < 2) return null;
+  const normalise = (value: unknown) => String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  try {
+    const search = new URL("https://archive.org/advancedsearch.php");
+    search.searchParams.set("q", 'title:"' + cleanTitle.replace(/["\\\\]/g, " ") + '" AND mediatype:movies');
+    search.searchParams.append("fl[]", "identifier");
+    search.searchParams.append("fl[]", "title");
+    search.searchParams.append("fl[]", "licenseurl");
+    search.searchParams.set("rows", "12");
+    search.searchParams.set("output", "json");
+    const response = await fetch(search, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const docs = Array.isArray(payload?.response?.docs) ? payload.response.docs : [];
+    const wanted = normalise(cleanTitle);
+    const candidate = docs.find((doc: any) => normalise(doc.title) === wanted) || docs.find((doc: any) => normalise(doc.title).startsWith(wanted) || wanted.startsWith(normalise(doc.title)));
+    const identifier = String(candidate?.identifier || "");
+    if (!/^[A-Za-z0-9._-]{1,100}$/.test(identifier)) return null;
+    const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(identifier), { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!metadataResponse.ok) return null;
+    const metadataPayload = await metadataResponse.json();
+    const metadata = metadataPayload?.metadata || {};
+    const license = String(metadata.licenseurl || candidate.licenseurl || "").toLowerCase();
+    const rights = String(metadata.rights || "").toLowerCase();
+    const publicDomain = license.includes("creativecommons.org/publicdomain/mark/1.0") || license.includes("creativecommons.org/publicdomain/zero/1.0") || rights.includes("public domain");
+    if (!publicDomain) return null;
+    const files = Array.isArray(metadataPayload?.files) ? metadataPayload.files : [];
+    const video = files.find((file: any) => typeof file?.name === "string" && file.name.toLowerCase().endsWith(".mp4") && !file.name.toLowerCase().includes("_thumb") && file.private !== "true" && (!file.source || file.source === "original" || file.source === "derivative"));
+    if (!video || !metadataPayload?.server || !metadataPayload?.dir) return null;
+    const filePath = video.name.split("/").map(encodeURIComponent).join("/");
+    const streamUrl = "https://" + metadataPayload.server + metadataPayload.dir + "/" + filePath;
+    if (!isHttps(streamUrl)) return null;
+    return { available: true, playback_verified: false, format: "mp4" as const, stream_url: streamUrl, title: String(metadata.title || candidate.title || cleanTitle), source: "Internet Archive · Public Domain", engine: "DOOM", rights_status: "public_domain", rights_reference: license || rights || ("https://archive.org/details/" + identifier), subtitles: [], notice: "Public-domain or CC0 licence metadata checked against Internet Archive. Playback depends on the archive file being available." };
+  } catch (error) {
+    console.error("[Internet Archive] Public-domain playback lookup failed:", error);
+    return null;
+  }
+}
+
 export async function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams;
   const id = (p.get("id") || "").trim();
@@ -148,11 +190,11 @@ export async function GET(request: NextRequest) {
   });
   if (providerResult) return NextResponse.json(providerResult, { headers: { "Cache-Control": "no-store" } });
   if (!item && title && (p.get("type") || "movie").toLowerCase() === "movie") {
-    const freeTitle = await resolvePublicDomainByTitle(title);
+    const freeTitle = await resolveInternetArchivePublicDomain(title) || await resolvePublicDomainByTitle(title);
     if (freeTitle) return NextResponse.json(freeTitle, { headers: { "Cache-Control": "no-store" } });
   }
   if (item && !(item as typeof item & Record<string, any>).distribution_authorized && (item.type === "movie" || !item.type)) {
-    const freeTitle = await resolvePublicDomainByTitle(item.title);
+    const freeTitle = await resolveInternetArchivePublicDomain(item.title) || await resolvePublicDomainByTitle(item.title);
     if (freeTitle) return NextResponse.json(freeTitle, { headers: { "Cache-Control": "no-store" } });
   }
   if (!item) {
