@@ -10,7 +10,8 @@ export async function GET(request: NextRequest) {
   const title = (params.get("title") || "").trim().toLowerCase();
   if (!id && !title) return NextResponse.json({ error: "Provide a title ID or title." }, { status: 400 });
   if (id.startsWith("consumet-anilist-")) {
-    const info = await fetchConsumetAnimeInfo(id.slice("consumet-anilist-".length));
+    const audio = (params.get("audio") || "sub").toLowerCase() === "dub" ? "dub" : "sub";
+    const info = await fetchConsumetAnimeInfo(id.slice("consumet-anilist-".length), audio === "dub");
     if (!info) return NextResponse.json({ id, title: title || id, seasons: [], audio: [], available: false, message: "Consumet could not load episode metadata for this anime." }, { status: 404 });
     const episodes = Array.isArray(info.episodes) ? info.episodes : [];
     return NextResponse.json({
@@ -18,11 +19,11 @@ export async function GET(request: NextRequest) {
       title: info.title,
       type: "anime",
       seasons: episodes.length ? [{ season: 1, episodes }] : [],
-      audio: [],
+      audio: [audio],
       available: episodes.length > 0,
-      source: "Consumet · AniList metadata",
+      source: "Consumet · AniList",
       playback_available: false,
-      message: "Episode metadata loaded. Playback requires an authorised media source.",
+      message: "Consumet episode metadata is connected. Direct third-party stream extraction is not enabled; playback needs a licensed or owned source.",
     }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } });
   }
   const item = catalog.find((entry) => entry.id === id || entry.imdbId === id || entry.title.toLowerCase() === title);
